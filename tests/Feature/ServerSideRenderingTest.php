@@ -7,7 +7,7 @@ test('server side rendering is disabled in the test environment', function () {
 });
 
 test('the first html carries a noscript notice in the visitor language', function (string $locale, string $message) {
-    $this->get($locale === 'en' ? '/en' : '/')
+    $this->get($locale === 'es' ? '/es' : '/')
         ->assertOk()
         ->assertSee('<noscript>', false)
         ->assertSee($message);

@@ -70,7 +70,7 @@ test('429 renders the page and keeps Retry-After', function (string $locale, str
         $this->get('/')->assertOk();
     }
 
-    $response = $this->withCookie('locale', $locale)->get($locale === 'en' ? '/en' : '/');
+    $response = $this->withCookie('locale', $locale)->get($locale === 'es' ? '/es' : '/');
 
     assertBrandedError($response, 429, $locale, $title);
     expect($response->headers->has('Retry-After'))->toBeTrue();

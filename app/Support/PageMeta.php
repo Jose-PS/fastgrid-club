@@ -51,9 +51,9 @@ class PageMeta
     public function alternates(string $routeName): array
     {
         return [
-            'es' => $this->absoluteUrl($routeName, 'es'),
             'en' => $this->absoluteUrl($routeName, 'en'),
-            'x-default' => $this->absoluteUrl($routeName, 'es'),
+            'es' => $this->absoluteUrl($routeName, 'es'),
+            'x-default' => $this->absoluteUrl($routeName, 'en'),
         ];
     }
 

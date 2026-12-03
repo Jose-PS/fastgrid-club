@@ -10,7 +10,7 @@ const LOCALE_TAGS: Record<Locale, string> = {
 };
 
 export function localeTag(locale: string): string {
-    return locale === 'en' ? LOCALE_TAGS.en : LOCALE_TAGS.es;
+    return locale === 'es' ? LOCALE_TAGS.es : LOCALE_TAGS.en;
 }
 
 export function zoneAbbreviation(date: Date): ZoneAbbreviation {

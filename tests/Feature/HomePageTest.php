@@ -47,11 +47,11 @@ function configuredServer(int $maxPlayers = 24, int $pitSlots = 24, ?CarbonImmut
 
 function homeProps(): array
 {
-    return test()->get(route('home'))->assertOk()->inertiaProps();
+    return test()->get(route('es.home'))->assertOk()->inertiaProps();
 }
 
 test('the home page renders its component with the headline and every section title', function () {
-    $response = $this->withHeader('Accept-Language', 'es')->get(route('home'));
+    $response = $this->withHeader('Accept-Language', 'es')->get(route('es.home'));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('welcome'));
 
@@ -325,7 +325,7 @@ test('a failing panel shows the server as unavailable and not offline', function
 test('the home page exposes the best laps and the last race day with 20 rows each', function () {
     $this->seed(DemoStatsSeeder::class);
 
-    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('bestLaps.rows', 20)
         ->where('bestLaps.rows.0.position', 1)
         ->where('bestLaps.rows.0.gapMs', null)
@@ -362,7 +362,7 @@ test('the second best laps page starts at position 21 and the filters are honour
 test('a partial reload of one table does not resolve the other', function () {
     $this->seed(DemoStatsSeeder::class);
 
-    $this->get(route('home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->reloadOnly('bestLaps', fn (Assert $reload) => $reload
             ->has('bestLaps.rows', 20)
             ->missing('lastRaceDay'))

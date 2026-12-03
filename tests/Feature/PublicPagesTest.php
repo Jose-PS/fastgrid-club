@@ -6,7 +6,7 @@ use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
 test('the calendar page renders its component with its own translations', function () {
-    $response = $this->get(route('en.calendar'));
+    $response = $this->get(route('calendar'));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('calendar'));
 
@@ -14,7 +14,7 @@ test('the calendar page renders its component with its own translations', functi
 });
 
 test('the proposals page renders its component with its own translations', function () {
-    $response = $this->get(route('en.proposals'));
+    $response = $this->get(route('proposals'));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('proposals'));
 

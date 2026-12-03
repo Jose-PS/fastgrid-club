@@ -26,7 +26,7 @@ test('deleting the account removes the user, identities, passkeys and pending li
     $this->actingAs($user)
         ->delete(route('account.destroy'), ['confirmation' => 'BORRAR'])
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('en.home'));
+        ->assertRedirect(route('home'));
 
     $this->assertGuest();
     expect(User::query()->whereKey($user->id)->exists())->toBeFalse()
@@ -44,7 +44,7 @@ test('the display name also works as written confirmation', function () {
     $this->actingAs($user)
         ->withHeader('Accept-Language', 'en')
         ->delete(route('account.destroy'), ['confirmation' => 'Max Piloto'])
-        ->assertRedirect(route('en.home'));
+        ->assertRedirect(route('home'));
 
     expect(User::query()->whereKey($user->id)->exists())->toBeFalse();
 });
@@ -89,7 +89,7 @@ test('the deletion is logged without the email nor the steam id', function () {
     ]);
     $user = User::factory()->withVerifiedEmail()->withSteam('76561198000000099')->create(['email' => 'secret.pilot@example.test']);
 
-    $this->actingAs($user)->delete(route('account.destroy'), ['confirmation' => 'BORRAR'])->assertRedirect(route('en.home'));
+    $this->actingAs($user)->delete(route('account.destroy'), ['confirmation' => 'BORRAR'])->assertRedirect(route('home'));
 
     $contents = (string) file_get_contents($path);
     @unlink($path);

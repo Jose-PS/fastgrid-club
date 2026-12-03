@@ -38,7 +38,7 @@ class SitemapEntries
             $alternates = $this->pageMeta->alternates($name);
             $lastmod = $this->lastmod($name);
 
-            foreach (['es', 'en'] as $locale) {
+            foreach (['en', 'es'] as $locale) {
                 $entries[] = ['loc' => $alternates[$locale], 'alternates' => $alternates, 'lastmod' => $lastmod];
             }
         }

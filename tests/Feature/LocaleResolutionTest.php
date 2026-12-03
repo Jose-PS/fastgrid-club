@@ -11,10 +11,10 @@ function htmlLang(string $html): string
     return $matches[1];
 }
 
-test('the default locale is spanish without any hint', function () {
+test('the default locale is english without any hint', function () {
     $response = $this->withHeader('Accept-Language', '')->get('/nope');
 
-    expect(htmlLang($response->getContent()))->toBe('es');
+    expect(htmlLang($response->getContent()))->toBe('en');
 });
 
 test('the user locale is used', function () {
@@ -41,8 +41,8 @@ test('the accept language header is used', function (string $header, string $exp
     ['en-US,en;q=0.9,es;q=0.8', 'en'],
     ['es-ES,es;q=0.9', 'es'],
     ['fr-FR,en;q=0.5', 'en'],
-    ['fr', 'es'],
-    ['fr-FR,de;q=0.8', 'es'],
+    ['fr', 'en'],
+    ['fr-FR,de;q=0.8', 'en'],
 ]);
 
 test('an invalid cookie is ignored and the next source is used', function () {
@@ -84,13 +84,13 @@ test('the cookie wins over the header', function () {
 });
 
 test('consecutive requests do not leak the locale', function () {
-    $first = $this->withHeader('Accept-Language', 'en')->get('/nope');
+    $first = $this->withHeader('Accept-Language', 'es')->get('/nope');
     $second = $this->withHeader('Accept-Language', '')->get('/nope');
-    $third = $this->withHeader('Accept-Language', 'en')->get('/nope');
+    $third = $this->withHeader('Accept-Language', 'es')->get('/nope');
     $fourth = $this->withHeader('Accept-Language', '')->get('/nope');
 
-    expect(htmlLang($first->getContent()))->toBe('en');
-    expect(htmlLang($second->getContent()))->toBe('es');
-    expect(htmlLang($third->getContent()))->toBe('en');
-    expect(htmlLang($fourth->getContent()))->toBe('es');
+    expect(htmlLang($first->getContent()))->toBe('es');
+    expect(htmlLang($second->getContent()))->toBe('en');
+    expect(htmlLang($third->getContent()))->toBe('es');
+    expect(htmlLang($fourth->getContent()))->toBe('en');
 });

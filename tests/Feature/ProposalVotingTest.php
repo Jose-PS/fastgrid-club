@@ -25,14 +25,14 @@ beforeEach(function () {
 
 function votingToast(): ?string
 {
-    return test()->get(route('proposals'))->inertiaPage()['flash']['toast']['message'] ?? null;
+    return test()->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'] ?? null;
 }
 
 test('a new vote is registered for the steam id', function () {
     $this->actingAs($this->voter)
         ->post(route('proposals.vote', $this->first))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('proposals'));
+        ->assertRedirect(route('es.proposals'));
 
     $vote = Vote::query()->sole();
 
@@ -184,7 +184,7 @@ test('the author withdraws a proposal that only has their own vote', function ()
     $this->actingAs($author)
         ->delete(route('proposals.destroy', $this->first))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('proposals'));
+        ->assertRedirect(route('es.proposals'));
 
     expect(Proposal::query()->whereKey($this->first->id)->exists())->toBeFalse()
         ->and(Vote::query()->count())->toBe(0)

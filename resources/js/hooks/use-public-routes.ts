@@ -1,15 +1,15 @@
 import { usePage } from '@inertiajs/react';
-import * as spanish from '@/routes';
-import * as english from '@/routes/en';
-import * as spanishProposals from '@/routes/proposals';
-import * as englishProposals from '@/routes/en/proposals';
+import * as english from '@/routes';
+import * as spanish from '@/routes/es';
+import * as englishProposals from '@/routes/proposals';
+import * as spanishProposals from '@/routes/es/proposals';
 
 type PublicRoutes = {
-    home: typeof spanish.home;
-    calendar: typeof spanish.calendar;
-    proposals: typeof spanish.proposals;
-    proposalsCreate: typeof spanishProposals.create;
-    donate: typeof spanish.donate;
+    home: typeof english.home;
+    calendar: typeof english.calendar;
+    proposals: typeof english.proposals;
+    proposalsCreate: typeof englishProposals.create;
+    donate: typeof english.donate;
 };
 
 const ROUTES: Record<string, PublicRoutes> = {
@@ -32,5 +32,5 @@ const ROUTES: Record<string, PublicRoutes> = {
 export function usePublicRoutes(): PublicRoutes {
     const { locale } = usePage<{ locale: string }>().props;
 
-    return ROUTES[locale] ?? ROUTES.es;
+    return ROUTES[locale] ?? ROUTES.en;
 }

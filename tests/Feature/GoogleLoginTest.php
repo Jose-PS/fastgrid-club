@@ -84,7 +84,7 @@ test('the redirect works with empty credentials', function () {
 test('a new user with a verified email is created with the google name and identity and signs in', function () {
     $oldSessionId = session()->getId();
 
-    googleLogin()->assertRedirect(route('en.home'));
+    googleLogin()->assertRedirect(route('home'));
 
     $identity = UserIdentity::query()->where('provider_id', GOOGLE_SUB)->firstOrFail();
 
@@ -153,7 +153,7 @@ test('an already linked sub signs in even if the email now belongs to another ac
     $user->identities()->update(['provider_id' => GOOGLE_SUB]);
     User::factory()->create(['email' => 'piloto.real@example.test']);
 
-    googleLogin()->assertRedirect(route('en.home'));
+    googleLogin()->assertRedirect(route('home'));
 
     $this->assertAuthenticatedAs($user);
 });

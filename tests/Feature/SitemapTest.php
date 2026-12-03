@@ -18,8 +18,8 @@ test('the sitemap lists both language versions of the public pages with absolute
     }
 
     expect($locations)->toBe([
-        "{$base}/", "{$base}/en",
-        "{$base}/calendar", "{$base}/en/calendar",
-        "{$base}/proposals", "{$base}/en/proposals",
+        "{$base}/", "{$base}/es",
+        "{$base}/calendar", "{$base}/es/calendar",
+        "{$base}/proposals", "{$base}/es/proposals",
     ]);
 });

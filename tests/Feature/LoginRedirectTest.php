@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Actions\Auth\LoginRedirect;
 use App\Models\User;
 
+beforeEach(fn () => app()->setLocale('en'));
+
 test('internal urls are accepted', function (string $url) {
     expect(app(LoginRedirect::class)->isInternal($url))->toBeTrue();
 })->with([

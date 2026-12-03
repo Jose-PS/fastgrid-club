@@ -87,7 +87,7 @@ test('the redirect points to steam with the state in the signed return_to', func
 test('a valid return creates the user and identity and signs in', function () {
     $oldSessionId = session()->getId();
 
-    steamLogin()->assertRedirect(route('en.home'));
+    steamLogin()->assertRedirect(route('home'));
 
     $identity = UserIdentity::query()->where('provider_id', STEAM_ID)->firstOrFail();
 
@@ -210,7 +210,7 @@ test('invalid returns are rejected without changes', function (string $case) {
 test('a state cannot be reused', function () {
     $state = steamState();
 
-    steamCallback(steamReturn($state), ['state' => $state])->assertRedirect(route('en.home'));
+    steamCallback(steamReturn($state), ['state' => $state])->assertRedirect(route('home'));
     $this->post(route('logout'));
 
     steamCallback(steamReturn($state), ['state' => $state])->assertRedirect(route('login'));
@@ -223,7 +223,7 @@ test('a repeated nonce is rejected', function () {
     $nonce = gmdate('Y-m-d\TH:i:s\Z').'replayed';
 
     $state = steamState();
-    steamCallback(steamReturn($state, ['openid.response_nonce' => $nonce]), ['state' => $state])->assertRedirect(route('en.home'));
+    steamCallback(steamReturn($state, ['openid.response_nonce' => $nonce]), ['state' => $state])->assertRedirect(route('home'));
     $this->post(route('logout'));
 
     $state = steamState();

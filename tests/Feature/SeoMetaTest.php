@@ -51,9 +51,9 @@ dataset('seo locales', [
 test('the home page renders the full seo block on the server', function (string $locale, string $title, string $ogLocale) {
     config(['mvp.brand.social_handle' => '@fastgrid_club']);
 
-    $html = $this->get($locale === 'en' ? '/en' : '/')->assertOk()->getContent();
+    $html = $this->get($locale === 'es' ? '/es' : '/')->assertOk()->getContent();
     $base = rtrim(config('app.url'), '/');
-    $home = $base.($locale === 'en' ? '/en' : '/');
+    $home = $base.($locale === 'es' ? '/es' : '/');
 
     expect(titleOf($html))->toBe($title)
         ->and(metaContent($html, 'name', 'description'))->toBe(__('meta.home.description', [], $locale))

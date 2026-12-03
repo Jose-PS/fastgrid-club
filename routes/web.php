@@ -41,6 +41,8 @@ use App\Http\Controllers\ProposalsController;
 use App\Http\Controllers\RobotsController;
 use App\Http\Controllers\SitemapController;
 use App\Models\Proposal;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 $publicPages = function (): void {
@@ -52,7 +54,13 @@ $publicPages = function (): void {
 };
 
 Route::group([], $publicPages);
-Route::prefix('en')->name('en.')->group($publicPages);
+Route::prefix('es')->name('es.')->group($publicPages);
+
+Route::get('/en/{path?}', function (Request $request, ?string $path = null): RedirectResponse {
+    $query = $request->getQueryString();
+
+    return redirect()->to('/'.($path ?? '').($query === null ? '' : '?'.$query), 301);
+})->where('path', 'calendar|proposals|proposals/new|donate');
 
 Route::get('/robots.txt', RobotsController::class)->name('robots');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');

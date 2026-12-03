@@ -35,7 +35,7 @@ test('a user with steam creates a proposal for the voting week', function () {
     $this->actingAs($this->user)
         ->post(route('proposals.store'), creationPayload($this->track, $cars))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('proposals'));
+        ->assertRedirect(route('es.proposals'));
 
     $proposal = Proposal::query()->sole();
 
@@ -44,7 +44,7 @@ test('a user with steam creates a proposal for the voting week', function () {
         ->and($proposal->track_id)->toBe($this->track->id)
         ->and($proposal->signature)->toBe(Proposal::signatureFor($this->track->id, $cars->pluck('id')->all()))
         ->and($proposal->cars()->pluck('cars.id')->sort()->values()->all())->toBe($cars->pluck('id')->sort()->values()->all())
-        ->and($this->get(route('proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.added'));
+        ->and($this->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.added'));
 });
 
 test('zero cars are rejected with the cars message', function () {

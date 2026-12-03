@@ -11,14 +11,14 @@ test('logging out invalidates the session and redirects home', function () {
         ->withHeader('Accept-Language', 'es')
         ->withSession(['pending' => 'value'])
         ->post(route('logout'))
-        ->assertRedirect(route('home'))
+        ->assertRedirect(route('es.home'))
         ->assertSessionMissing('pending');
 
     $this->assertGuest();
 });
 
 test('a guest can post to logout without errors', function () {
-    $this->withHeader('Accept-Language', 'es')->post(route('logout'))->assertRedirect(route('home'));
+    $this->withHeader('Accept-Language', 'es')->post(route('logout'))->assertRedirect(route('es.home'));
 });
 
 test('logout does not accept get requests', function () {

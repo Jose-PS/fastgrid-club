@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureSessionIsCurrent;
 use App\Http\Middleware\EnsureUserIsAdmin;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoIndex;
+use App\Http\Middleware\RedirectToBrowserLocale;
 use App\Http\Middleware\RequireRecentConfirmation;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -71,6 +72,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureSessionIsCurrent::class,
             'throttle:public',
             SetLocale::class,
+            RedirectToBrowserLocale::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

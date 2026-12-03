@@ -30,7 +30,7 @@ test('forGroups follows the current locale', function () {
 });
 
 test('the home page shares the locale, common groups and its own groups only', function () {
-    $response = $this->get('/en');
+    $response = $this->get('/');
 
     $response->assertInertia(fn (Assert $page) => $page->component('welcome')->where('locale', 'en'));
 
@@ -48,8 +48,8 @@ test('the home page shares the locale, common groups and its own groups only', f
 });
 
 test('two consecutive requests in different languages are not mixed', function () {
-    $english = $this->get('/en')->inertiaProps();
-    $spanish = $this->get('/')->inertiaProps();
+    $english = $this->get('/')->inertiaProps();
+    $spanish = $this->get('/es')->inertiaProps();
 
     expect($english['locale'])->toBe('en');
     expect($english['pageTranslations']['hero.h1'])->toBe('Race fair. Get faster.');

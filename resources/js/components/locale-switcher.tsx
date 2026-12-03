@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { useT } from '@/hooks/use-t';
 import { update } from '@/routes/locale';
 
-const LOCALES = ['es', 'en'] as const;
+const LOCALES = ['en', 'es'] as const;
 
 export function LocaleSwitcher() {
     const t = useT();

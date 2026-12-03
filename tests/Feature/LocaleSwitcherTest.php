@@ -59,9 +59,9 @@ test('the switcher on a public page redirects to the equivalent url of the other
         ->assertRedirect($expected)
         ->assertCookie('locale', $locale);
 })->with([
-    ['/calendar', 'en', '/en/calendar'],
-    ['/en/calendar', 'es', '/calendar'],
-    ['/en', 'es', '/'],
-    ['/proposals/new', 'en', '/en/proposals/new'],
-    ['/en/proposals?x=1', 'es', '/proposals?x=1'],
+    ['/calendar', 'es', '/es/calendar'],
+    ['/es/calendar', 'en', '/calendar'],
+    ['/es', 'en', '/'],
+    ['/proposals/new', 'es', '/es/proposals/new'],
+    ['/es/proposals?x=1', 'en', '/proposals?x=1'],
 ]);

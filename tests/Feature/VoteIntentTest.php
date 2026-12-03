@@ -92,7 +92,7 @@ test('a guest intent is stored and sends them to the login', function () {
 
     expect(session('proposals.vote_intent.proposal_id'))->toBe($this->proposal->id)
         ->and(session('proposals.vote_intent.expires_at'))->toBe(now()->addMinutes(10)->getTimestamp())
-        ->and(session('url.intended'))->toBe('/proposals');
+        ->and(session('url.intended'))->toBe('/es/proposals');
 });
 
 test('the intent is executed once after signing in with steam linked', function () {
@@ -100,12 +100,12 @@ test('the intent is executed once after signing in with steam linked', function 
 
     $this->post(route('proposals.intent', $this->proposal));
 
-    intentLogin($user)->assertRedirect(url('/proposals'));
+    intentLogin($user)->assertRedirect(url('/es/proposals'));
 
     expect(Vote::query()->sole()->proposal_id)->toBe($this->proposal->id)
         ->and(Vote::query()->sole()->steam_id)->toBe('76561198000000600')
         ->and(session()->has('proposals.vote_intent'))->toBeFalse()
-        ->and($this->get(route('proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.voted'));
+        ->and($this->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.voted'));
 });
 
 test('without steam the intent is kept until steam is linked', function () {
@@ -119,7 +119,7 @@ test('without steam the intent is kept until steam is linked', function () {
 
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-    intentSteamLink('76561198000000601')->assertRedirect(route('proposals'));
+    intentSteamLink('76561198000000601')->assertRedirect(route('es.proposals'));
 
     expect(Vote::query()->sole()->steam_id)->toBe('76561198000000601')
         ->and(session()->has('proposals.vote_intent'))->toBeFalse();
@@ -135,7 +135,7 @@ test('without an identity the intent is kept until google is linked', function (
 
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-    intentGoogleCallback('110000000000000000601', 'otra@example.test')->assertRedirect(route('proposals'));
+    intentGoogleCallback('110000000000000000601', 'otra@example.test')->assertRedirect(route('es.proposals'));
 
     $vote = Vote::query()->sole();
 
@@ -147,7 +147,7 @@ test('without an identity the intent is kept until google is linked', function (
 test('the intent is executed after signing in with google', function () {
     $this->post(route('proposals.intent', $this->proposal));
 
-    intentGoogleCallback('110000000000000000602', 'nuevo@example.test')->assertRedirect(url('/proposals'));
+    intentGoogleCallback('110000000000000000602', 'nuevo@example.test')->assertRedirect(url('/es/proposals'));
 
     expect(Vote::query()->sole()->proposal_id)->toBe($this->proposal->id)
         ->and(Vote::query()->sole()->user_id)->toBe(auth()->id())

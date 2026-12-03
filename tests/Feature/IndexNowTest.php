@@ -109,7 +109,7 @@ test('the command sends all urls the first time and only changed ones afterwards
         $urls = $request['urlList'];
 
         return in_array('https://fastgrid.club/', $urls, true)
-            && in_array('https://fastgrid.club/en/calendar', $urls, true)
+            && in_array('https://fastgrid.club/es/calendar', $urls, true)
             && ! in_array('https://fastgrid.club/proposals', $urls, true);
     });
 });

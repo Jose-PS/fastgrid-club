@@ -56,7 +56,7 @@ test('deleting the account removes open week data and anonymizes closed weeks', 
     $this->actingAs($this->user)
         ->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
         ->delete(route('account.destroy'), ['confirmation' => 'BORRAR'])
-        ->assertRedirect(route('en.home'));
+        ->assertRedirect(route('home'));
 
     expectAnonymized($this, $tallyBefore);
 });
@@ -83,7 +83,7 @@ test('deleting a google only account removes its open week vote and keeps closed
     $this->actingAs($googleUser)
         ->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
         ->delete(route('account.destroy'), ['confirmation' => 'BORRAR'])
-        ->assertRedirect(route('en.home'));
+        ->assertRedirect(route('home'));
 
     expect($this->openOther->votes()->count())->toBe($openVotesBefore - 1)
         ->and($this->openOther->votes()->where('user_id', $this->user->id)->exists())->toBeTrue()

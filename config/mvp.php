@@ -8,7 +8,7 @@ return [
 
     'locales' => ['es', 'en'],
 
-    'default_locale' => 'es',
+    'default_locale' => 'en',
 
     'brand' => [
         'name' => config('app.name'),

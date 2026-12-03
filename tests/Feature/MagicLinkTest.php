@@ -155,7 +155,7 @@ test('the confirmation page of an unknown token is generic', function () {
 test('posting consumes a link once', function () {
     $token = plainLink();
 
-    $this->post(route('login.link.consume', $token))->assertRedirect(route('en.home'));
+    $this->post(route('login.link.consume', $token))->assertRedirect(route('home'));
     $this->assertAuthenticated();
     expect(LoginLink::sole()->used_at)->not->toBeNull();
 
@@ -228,14 +228,14 @@ test('an external remembered redirect is ignored after consuming', function () {
     $token = plainLink();
     $this->withSession(['url.intended' => 'https://evil.test/']);
 
-    $this->post(route('login.link.consume', $token))->assertRedirect(route('en.home'));
+    $this->post(route('login.link.consume', $token))->assertRedirect(route('home'));
 });
 
 test('a link can be consumed from another browser than the one that requested it', function () {
     $token = issueLink();
 
     $this->flushSession();
-    $this->post(route('login.link.consume', $token))->assertRedirect(route('en.home'));
+    $this->post(route('login.link.consume', $token))->assertRedirect(route('home'));
     $this->assertAuthenticated();
 });
 

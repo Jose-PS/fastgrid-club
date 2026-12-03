@@ -17,8 +17,8 @@ test('consecutive requests from different users do not share state', function ()
     $spanish = User::factory()->create(['locale' => 'es']);
     $english = User::factory()->create(['locale' => 'en']);
 
-    $first = $this->actingAs($spanish)->get('/');
-    $second = $this->actingAs($english)->get('/en');
+    $first = $this->actingAs($spanish)->get('/es');
+    $second = $this->actingAs($english)->get('/');
 
     $first->assertInertia(fn (Assert $page) => $page
         ->where('auth.user.id', $spanish->id)

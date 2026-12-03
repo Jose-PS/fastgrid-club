@@ -8,9 +8,9 @@ use Illuminate\Http\Request;
 
 class PublicRoutes
 {
-    public const string ALTERNATE_LOCALE = 'en';
+    public const string ALTERNATE_LOCALE = 'es';
 
-    public const string DEFAULT_LOCALE = 'es';
+    public const string DEFAULT_LOCALE = 'en';
 
     /**
      * @var array<int, string>
