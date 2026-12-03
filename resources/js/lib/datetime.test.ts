@@ -32,7 +32,7 @@ describe('formatting', () => {
     it('maps locales to regional tags', () => {
         expect(localeTag('es')).toBe('es-ES');
         expect(localeTag('en')).toBe('en-GB');
-        expect(localeTag('fr')).toBe('es-ES');
+        expect(localeTag('fr')).toBe('en-GB');
     });
 
     it('formats time in Madrid regardless of the runtime zone', () => {
