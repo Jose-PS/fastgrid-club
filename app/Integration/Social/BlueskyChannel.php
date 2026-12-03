@@ -94,7 +94,7 @@ class BlueskyChannel implements SocialChannel
             '$type' => 'app.bsky.feed.post',
             'text' => $post->text,
             'createdAt' => CarbonImmutable::now()->utc()->format('Y-m-d\TH:i:s.v\Z'),
-            'langs' => ['es', 'en'],
+            'langs' => ['en', 'es'],
             'embed' => [
                 '$type' => 'app.bsky.embed.images',
                 'images' => [[
@@ -170,15 +170,19 @@ class BlueskyChannel implements SocialChannel
 
     private function altText(SocialPost $post): string
     {
-        $label = match ($post->type) {
-            SocialPostType::WeekAnnouncement => 'Anuncio de la nueva semana en FastGrid',
-            SocialPostType::DailyResults => 'Resultados del día en FastGrid',
-            SocialPostType::WeeklyBestLaps => 'Mejores vueltas de la semana en FastGrid',
+        [$english, $spanish] = match ($post->type) {
+            SocialPostType::WeekAnnouncement => ['New week on FastGrid', 'Anuncio de la nueva semana en FastGrid'],
+            SocialPostType::DailyResults => ['Results of the day on FastGrid', 'Resultados del día en FastGrid'],
+            SocialPostType::WeeklyBestLaps => ['Best laps of the week on FastGrid', 'Mejores vueltas de la semana en FastGrid'],
         };
 
         $circuit = $post->data['circuit'] ?? null;
 
-        return is_string($circuit) && $circuit !== '' ? "{$label}, circuito {$circuit}" : $label;
+        if (! is_string($circuit) || $circuit === '') {
+            return "{$english} · {$spanish}";
+        }
+
+        return "{$english}, track {$circuit} · {$spanish}, circuito {$circuit}";
     }
 
     private function credential(string $key): ?string

@@ -209,8 +209,8 @@ test('the bluesky payload has facets with utf8 byte offsets and the image embed'
         ->and($slice($facets[2]))->toBe('https://fastgrid.club/semana')
         ->and($facets[2]['features'][0])->toBe(['$type' => 'app.bsky.richtext.facet#link', 'uri' => 'https://fastgrid.club/semana'])
         ->and($facets[0]['index']['byteStart'])->toBeGreaterThan(mb_strpos($post->text, '#FastGrid'))
-        ->and($record['langs'])->toBe(['es', 'en'])
-        ->and($record['embed']['images'][0]['alt'])->toContain('Monza')
+        ->and($record['langs'])->toBe(['en', 'es'])
+        ->and($record['embed']['images'][0]['alt'])->toContain('Monza', 'New week on FastGrid', 'Anuncio de la nueva semana')
         ->and($record['embed']['images'][0]['aspectRatio'])->toBe(['width' => 1080, 'height' => 1350]);
 });
 

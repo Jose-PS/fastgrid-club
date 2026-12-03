@@ -104,7 +104,7 @@ test('a resolved week is announced once with circuit, cars and title and only ad
         ->and($post->data['title'])->toBe('Copa de otoño')
         ->and($post->data['circuit'])->toBe('Monza GP')
         ->and($post->data['cars'])->toEqualCanonicalizing(['Ferrari 488', 'BMW M4'])
-        ->and($post->text)->toContain('🏁 Nueva semana · New week: Monza GP', 'Copa de otoño', 'Coches · Cars: Ferrari 488, BMW M4', 'Vota y corre · Vote and race 👉 https://fastgrid.club', '#AssettoCorsa')
+        ->and($post->text)->toContain('🏁 New week · Nueva semana: Monza GP', 'Copa de otoño', 'Cars · Coches: Ferrari 488, BMW M4', 'Vote and race · Vota y corre 👉 https://fastgrid.club', '#AssettoCorsa')
         ->and(mb_strlen($post->text))->toBeLessThanOrEqual(280);
 
     Queue::assertPushed(RenderSocialPostImageJob::class, 1);
@@ -146,7 +146,7 @@ test('a finished race day creates one post with every race in chronological orde
         ->and(array_column($post->data['races'], 'winner'))->toBe(['Pronto', 'Tarde'])
         ->and(array_column($post->data['races'], 'started_at'))->toBe(['18:00', '20:00'])
         ->and($post->data['races'][0]['total_ms'])->toBe(1_235_123)
-        ->and($post->text)->toContain('Resultados · Results 16/11: Imola GP', 'Ganadores · Winners: Pronto, Tarde')
+        ->and($post->text)->toContain('🏁 Results · Resultados 16/11: Imola GP', 'Winners · Ganadores: Pronto, Tarde')
         ->and(strpos($post->text, 'Pronto'))->toBeLessThan(strpos($post->text, 'Tarde'));
 
     Mail::assertQueued(SocialPostReadyMail::class, 1);
@@ -229,7 +229,7 @@ test('a finished week creates the top five best valid laps with paired circuits 
         ->and(array_column($post->data['rows'], 'driver'))->toBe(['Ana', 'Beto', 'Cris', 'Dani', 'Eli'])
         ->and($post->data['rows'][0]['lap_ms'])->toBe(139_000)
         ->and($post->data['rows'][0]['car'])->toBe('Audi R8')
-        ->and($post->text)->toContain('Spa GP', '1. Ana 2:19.000 (Audi R8)', '5. Eli 2:23.000')
+        ->and($post->text)->toContain('🏆 Best laps · Mejores vueltas', 'Spa GP', '1. Ana 2:19.000 (Audi R8)', '5. Eli 2:23.000')
         ->and($post->text)->not->toContain('Fran')
         ->and(mb_strlen($post->text))->toBeLessThanOrEqual(280);
 });
@@ -290,7 +290,7 @@ test('the daily summary lists every winner once, counts repeats and shows a sing
     $post = SocialPost::query()->sole();
 
     expect($post->data['races'])->toHaveCount(6)
-        ->and($post->text)->toContain('Resultados · Results 16/11: Brands Hatch GP', 'Coche · Car: Ferrari 488', 'Ganadores · Winners: Ana0, Beto1, Ana2, Cris0, Dani1, Eli2')
+        ->and($post->text)->toContain('🏁 Results · Resultados 16/11: Brands Hatch GP', 'Car · Coche: Ferrari 488', 'Winners · Ganadores: Ana0, Beto1, Ana2, Cris0, Dani1, Eli2')
         ->and(substr_count($post->text, 'Ferrari 488'))->toBe(1)
         ->and($post->text)->not->toContain(' · 1')
         ->and(mb_strlen($post->text))->toBeLessThanOrEqual(280);
@@ -311,7 +311,7 @@ test('a driver who wins several races appears once with a multiplier and unknown
 
     $post = SocialPost::query()->sole();
 
-    expect($post->text)->toContain('Resultados · Results 16/11: Imola GP', 'Ganadores · Winners: Rapido ×2')
+    expect($post->text)->toContain('🏁 Results · Resultados 16/11: Imola GP', 'Winners · Ganadores: Rapido ×2')
         ->and($post->data['circuit'])->toBe('Imola GP');
 });
 

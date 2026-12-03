@@ -32,7 +32,7 @@ class PrepareSocialPosts
 
     private const TOP_LAPS = 5;
 
-    private const MONTHS = ['', 'ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic'];
+    private const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
     private const HASHTAGS = '#AssettoCorsa #SimRacing #FastGrid';
 
@@ -94,7 +94,7 @@ class PrepareSocialPosts
             $cars = array_values($week->cars->map(fn (Car $car): string => $car->display_name)->all());
             $title = $week->custom_title !== null && $week->custom_title !== '' ? $week->custom_title : null;
             $dates = $this->dateRange($starts, $ends);
-            $head = "🏁 Nueva semana · New week: {$circuit}";
+            $head = "🏁 New week · Nueva semana: {$circuit}";
             $lines = $title !== null ? [$title, $dates] : [$dates];
 
             $posts[] = [
@@ -102,7 +102,7 @@ class PrepareSocialPosts
                 'key' => $key,
                 'server_id' => $week->server_id,
                 'week_id' => $week->id,
-                'text' => $this->fitList($head, $lines, $this->carsLabel($cars), $cars, $this->footer('Vota y corre · Vote and race 👉')),
+                'text' => $this->fitList($head, $lines, $this->carsLabel($cars), $cars, $this->footer('Vote and race · Vota y corre 👉')),
                 'data' => [
                     'title' => $title,
                     'circuit' => $circuit,
@@ -165,7 +165,7 @@ class PrepareSocialPosts
                 'best_lap_ms' => $result->best_lap_ms,
             ])->all());
 
-            $head = '🏁 Resultados · Results '.$day->format('j/n').($circuit !== null ? ": {$circuit}" : '');
+            $head = '🏁 Results · Resultados '.$day->format('j/n').($circuit !== null ? ": {$circuit}" : '');
 
             $posts[] = [
                 'type' => SocialPostType::DailyResults,
@@ -229,7 +229,7 @@ class PrepareSocialPosts
                 'key' => $key,
                 'server_id' => $week->server_id,
                 'week_id' => $week->id,
-                'text' => $this->lapsText("🏆 Mejores vueltas · Best laps {$period}: {$track->display}", $rows),
+                'text' => $this->lapsText("🏆 Best laps · Mejores vueltas {$period}: {$track->display}", $rows),
                 'data' => [
                     'circuit' => $track->display,
                     'track_id' => $track->id,
@@ -376,7 +376,7 @@ class PrepareSocialPosts
         $cars = array_values(array_unique(array_filter(array_column($races, 'car'), fn (?string $car): bool => $car !== null)));
         $lines = $cars === [] ? [] : [$this->listLine($this->carsLabel($cars), $cars, count($cars))];
 
-        return $this->fitList($head, $lines, 'Ganadores · Winners', $entries, $this->footer(null));
+        return $this->fitList($head, $lines, 'Winners · Ganadores', $entries, $this->footer(null));
     }
 
     /**
@@ -390,7 +390,7 @@ class PrepareSocialPosts
         $variants = [];
 
         $variants[] = $single
-            ? [['Coche · Car: '.$cars[0]], false]
+            ? [['Car · Coche: '.$cars[0]], false]
             : [[], true];
         $variants[] = [[], false];
 
@@ -445,7 +445,7 @@ class PrepareSocialPosts
     {
         $rest = count($items) - $shown;
 
-        return $label.': '.implode(', ', array_slice($items, 0, $shown)).($rest > 0 ? " y {$rest} más · +{$rest} more" : '');
+        return $label.': '.implode(', ', array_slice($items, 0, $shown)).($rest > 0 ? " +{$rest} more · y {$rest} más" : '');
     }
 
     /**
@@ -453,7 +453,7 @@ class PrepareSocialPosts
      */
     private function carsLabel(array $cars): string
     {
-        return count($cars) === 1 ? 'Coche · Car' : 'Coches · Cars';
+        return count($cars) === 1 ? 'Car · Coche' : 'Cars · Coches';
     }
 
     private function dateRange(CarbonImmutable $starts, CarbonImmutable $ends): string

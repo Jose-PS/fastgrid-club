@@ -127,11 +127,15 @@ function formatDate(value, options, locale = 'es-ES') {
 }
 
 const shortDate = (value) =>
-    formatDate(value, {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-    })?.replace(/[.,]/g, '');
+    formatDate(
+        value,
+        {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+        },
+        'en-GB',
+    )?.replace(/[.,]/g, '');
 const longDate = (value) =>
     formatDate(value, {
         weekday: 'long',
@@ -199,7 +203,7 @@ function trackImage(svg, maxWidth, maxHeight) {
     };
 }
 
-function chip(label, en, style = {}) {
+function chip(en, es, style = {}) {
     return box(
         {
             alignItems: 'center',
@@ -213,12 +217,12 @@ function chip(label, en, style = {}) {
             letterSpacing: 3,
             ...style,
         },
-        upper(label),
-        box({ marginLeft: 14, opacity: 0.6 }, `· ${upper(en)}`),
+        upper(en),
+        box({ marginLeft: 14, opacity: 0.6 }, `· ${upper(es)}`),
     );
 }
 
-function header(label, en) {
+function header(en, es) {
     return box(
         {
             alignItems: 'center',
@@ -247,11 +251,11 @@ function header(label, en) {
                 'FastGrid',
             ),
         ),
-        chip(label, en),
+        chip(en, es),
     );
 }
 
-function footer(host, cta, ctaEn) {
+function footer(host, ctaEn, cta) {
     return box(
         {
             alignItems: 'center',
@@ -273,7 +277,7 @@ function footer(host, cta, ctaEn) {
                       fontWeight: 700,
                       fontSize: 30,
                   },
-                  cta,
+                  ctaEn,
                   box(
                       {
                           marginLeft: 12,
@@ -282,14 +286,14 @@ function footer(host, cta, ctaEn) {
                           fontSize: 24,
                           opacity: 0.6,
                       },
-                      `· ${ctaEn}`,
+                      `· ${cta}`,
                   ),
               )
             : box(
                   { flexDirection: 'column', alignItems: 'flex-end' },
                   text(
                       { fontSize: 26, color: C.muted },
-                      'Corre limpio, sé más rápido.',
+                      'Race fair. Get faster.',
                   ),
                   text(
                       {
@@ -298,13 +302,13 @@ function footer(host, cta, ctaEn) {
                           opacity: 0.65,
                           marginTop: 4,
                       },
-                      'Race fair. Get faster.',
+                      'Corre limpio, sé más rápido.',
                   ),
               ),
     );
 }
 
-function page(label, labelEn, host, cta, ctaEn, ...body) {
+function page(labelEn, label, host, ctaEn, cta, ...body) {
     return box(
         {
             flexDirection: 'column',
@@ -315,7 +319,7 @@ function page(label, labelEn, host, cta, ctaEn, ...body) {
             backgroundColor: C.bg,
             backgroundImage: `radial-gradient(circle at 100% 0%, rgba(198,244,50,0.14) 0%, rgba(198,244,50,0) 55%)`,
         },
-        header(label, labelEn),
+        header(labelEn, label),
         box(
             {
                 flexDirection: 'column',
@@ -326,11 +330,11 @@ function page(label, labelEn, host, cta, ctaEn, ...body) {
             },
             ...body,
         ),
-        footer(host, cta, ctaEn),
+        footer(host, ctaEn, cta),
     );
 }
 
-function eyebrow(value, en) {
+function eyebrow(en, es) {
     return box(
         { flexDirection: 'column' },
         text(
@@ -340,16 +344,16 @@ function eyebrow(value, en) {
                 letterSpacing: 4,
                 color: C.primary,
             },
-            upper(value),
+            upper(en),
         ),
-        text({ fontSize: 22, color: C.muted, marginTop: 6 }, en),
+        text({ fontSize: 22, color: C.muted, marginTop: 6 }, es),
     );
 }
 
-function label(value, en) {
+function label(en, es) {
     return text(
         { fontWeight: 600, fontSize: 22, letterSpacing: 3, color: C.muted },
-        `${upper(value)} · ${upper(en)}`,
+        `${upper(en)} · ${upper(es)}`,
     );
 }
 
@@ -374,7 +378,7 @@ function announcement({ data, svg }, host) {
     const restCars = cars.length - shownCars.length;
     const from = shortDate(data.starts_at);
     const to = shortDate(data.ends_at);
-    const circuit = data.circuit ?? 'Circuito por anunciar';
+    const circuit = data.circuit ?? 'Track TBA · Circuito por anunciar';
     const title = data.title ? String(data.title) : null;
     const track = trackImage(svg, 840, 430);
     const roomy = track === null;
@@ -384,7 +388,7 @@ function announcement({ data, svg }, host) {
             flexDirection: 'column',
             ...(roomy ? {} : { width: 360 }),
         },
-        label('Fechas', 'Dates'),
+        label('Dates', 'Fechas'),
         from && to
             ? text(
                   {
@@ -404,8 +408,8 @@ function announcement({ data, svg }, host) {
             ...(roomy ? {} : { flex: 1, marginLeft: 24 }),
         },
         label(
-            cars.length > 1 ? 'Coches' : 'Coche',
             cars.length > 1 ? 'Cars' : 'Car',
+            cars.length > 1 ? 'Coches' : 'Coche',
         ),
         box(
             { flexDirection: 'column', marginTop: roomy ? 16 : 10 },
@@ -425,19 +429,19 @@ function announcement({ data, svg }, host) {
             restCars > 0
                 ? text(
                       { fontSize: roomy ? 30 : 26, color: C.muted },
-                      `+${restCars} más · more`,
+                      `+${restCars} more · y ${restCars} más`,
                   )
                 : null,
         ),
     );
 
     return page(
-        'Nueva semana',
         'New week',
+        'Nueva semana',
         host,
-        'Vota y corre',
         'Vote and race',
-        eyebrow('Circuito de la semana', 'Track of the week'),
+        'Vota y corre',
+        eyebrow('Track of the week', 'Circuito de la semana'),
         box(
             { marginTop: 14 },
             circuitTitle(
@@ -534,8 +538,8 @@ function dailyResults({ data, svg }, host) {
     const track = trackImage(svg, 210, 130);
 
     return page(
-        'Resultados',
         'Results',
+        'Resultados',
         host,
         null,
         null,
@@ -547,7 +551,7 @@ function dailyResults({ data, svg }, host) {
             },
             box(
                 { flexDirection: 'column', flex: 1 },
-                eyebrow('Resultados del día', 'Daily results'),
+                eyebrow('Daily results', 'Resultados del día'),
                 box(
                     { marginTop: 14 },
                     box(
@@ -560,15 +564,13 @@ function dailyResults({ data, svg }, host) {
                             }),
                             width: '100%',
                         },
-                        date
-                            ? date.charAt(0).toUpperCase() + date.slice(1)
-                            : 'Resultados',
+                        dateEn ?? 'Results',
                     ),
                 ),
-                dateEn
+                date
                     ? text(
                           { fontSize: 28, color: C.muted, marginTop: 8 },
-                          dateEn,
+                          date.charAt(0).toUpperCase() + date.slice(1),
                       )
                     : null,
                 data.circuit
@@ -663,7 +665,7 @@ function dailyResults({ data, svg }, host) {
             rest > 0
                 ? text(
                       { fontSize: 28, color: C.muted, marginTop: 4 },
-                      `+${rest} carreras más · more at ${host}`,
+                      `+${rest} more races · y ${rest} carreras más`,
                   )
                 : null,
         ),
@@ -682,8 +684,8 @@ function bestLaps({ data, svg }, host) {
     const track = trackImage(svg, 220, 140);
 
     return page(
-        'Mejores vueltas',
         'Best laps',
+        'Mejores vueltas',
         host,
         null,
         null,
@@ -696,8 +698,8 @@ function bestLaps({ data, svg }, host) {
             box(
                 { flexDirection: 'column', flex: 1 },
                 eyebrow(
-                    'Mejores vueltas de la semana',
                     'Best laps of the week',
+                    'Mejores vueltas de la semana',
                 ),
                 box(
                     { marginTop: 14 },
