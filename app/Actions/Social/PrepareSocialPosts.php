@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Social;
 
+use App\Enums\AccCarClass;
 use App\Enums\Game;
 use App\Enums\SocialPostType;
 use App\Enums\WeekStatus;
@@ -14,7 +15,6 @@ use App\Models\Car;
 use App\Models\Driver;
 use App\Models\Lap;
 use App\Models\RaceResult;
-use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\SocialPost;
 use App\Models\Track;
@@ -35,8 +35,6 @@ class PrepareSocialPosts
     private const TOP_LAPS = 5;
 
     private const MONTHS = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-    private const HASHTAGS = '#AssettoCorsa #SimRacing #FastGrid';
 
     public function handle(?CarbonImmutable $now = null): int
     {
@@ -65,7 +63,7 @@ class PrepareSocialPosts
     private function weekAnnouncements(CarbonImmutable $now): array
     {
         $weeks = Week::query()
-            ->whereHas('server', fn ($query) => $query->ofGame(Game::Evo))
+            ->with('server')
             ->where('status', '!=', WeekStatus::Voting)
             ->whereNotNull('resolved_at')
             ->where('resolved_at', '>=', $now->subHours(self::RECENT_HOURS))
@@ -91,6 +89,9 @@ class PrepareSocialPosts
                 continue;
             }
 
+            $game = $week->server->game;
+            $category = $week->category !== null ? $this->categoryLabel($week->category) : null;
+
             $timezone = $this->timezone();
             $starts = $week->starts_at->toImmutable()->setTimezone($timezone);
             $ends = $week->ends_at->toImmutable()->setTimezone($timezone)->subSecond();
@@ -99,19 +100,24 @@ class PrepareSocialPosts
             $dates = $this->dateRange($starts, $ends);
             $head = "🏁 New week · Nueva semana: {$circuit}";
             $lines = $title !== null ? [$title, $dates] : [$dates];
+            $footer = $this->footer($game, 'Vote and race · Vota y corre 👉', 'proposals');
+            $text = $category !== null
+                ? $this->compose($head, [...$lines, 'Category · Categoría: '.$this->categoryLabel($week->category, true)], $footer)
+                : $this->fitList($head, $lines, $this->carsLabel($cars), $cars, $footer);
 
             $posts[] = [
                 'type' => SocialPostType::WeekAnnouncement,
                 'key' => $key,
                 'server_id' => $week->server_id,
                 'week_id' => $week->id,
-                'text' => $this->fitList($head, $lines, $this->carsLabel($cars), $cars, $this->footer('Vote and race · Vota y corre 👉')),
+                'text' => $text,
                 'data' => [
                     'title' => $title,
                     'circuit' => $circuit,
                     'track_id' => $week->track_id,
                     'svg_slug' => $week->track->svg_slug,
                     'cars' => $cars,
+                    ...($category !== null ? ['category' => $category] : []),
                     'starts_at' => $starts->format('c'),
                     'ends_at' => $ends->format('c'),
                 ],
@@ -134,11 +140,10 @@ class PrepareSocialPosts
             ->where('position', 1)
             ->where('classified', true)
             ->whereHas('session', fn ($query) => $query
-                ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
                 ->where('type', SessionType::Race)
                 ->where('started_at', '>=', $since->utc())
                 ->where('started_at', '<', $today->utc()))
-            ->with(['session.track', 'session.week.track', 'driver', 'car'])
+            ->with(['session.server', 'session.track', 'session.week.track', 'driver', 'car'])
             ->get()
             ->unique('server_session_id')
             ->sortBy(fn (RaceResult $result): string => $result->session->started_at->format('Y-m-d H:i:s').'-'.str_pad((string) $result->session->id, 12, '0', STR_PAD_LEFT));
@@ -176,7 +181,7 @@ class PrepareSocialPosts
                 'key' => $key,
                 'server_id' => (int) $serverId,
                 'week_id' => $first->session->week_id,
-                'text' => $this->dailyText($head, $races),
+                'text' => $this->dailyText($head, $races, $first->session->server->game),
                 'data' => [
                     'date' => $date,
                     'circuit' => $circuit,
@@ -196,7 +201,7 @@ class PrepareSocialPosts
     private function weeklyBestLaps(CarbonImmutable $now): array
     {
         $weeks = Week::query()
-            ->whereHas('server', fn ($query) => $query->ofGame(Game::Evo))
+            ->with('server')
             ->where('status', WeekStatus::Finished)
             ->where('ends_at', '>=', $now->subHours(self::RECENT_HOURS))
             ->whereNotNull('track_id')
@@ -227,6 +232,8 @@ class PrepareSocialPosts
             }
 
             $timezone = $this->timezone();
+            $game = $week->server->game;
+            $category = $week->category !== null ? $this->categoryLabel($week->category) : null;
             $period = $this->dateRange($week->starts_at->toImmutable()->setTimezone($timezone), $week->ends_at->toImmutable()->setTimezone($timezone)->subSecond());
 
             $posts[] = [
@@ -234,11 +241,12 @@ class PrepareSocialPosts
                 'key' => $key,
                 'server_id' => $week->server_id,
                 'week_id' => $week->id,
-                'text' => $this->lapsText("🏆 Best laps · Mejores vueltas {$period}: {$track->display}", $rows),
+                'text' => $this->lapsText("🏆 Best laps · Mejores vueltas {$period}: {$track->display}".($category !== null ? " · {$category}" : ''), $rows, $game),
                 'data' => [
                     'circuit' => $track->display,
                     'track_id' => $track->id,
                     'svg_slug' => $track->svg_slug,
+                    ...($category !== null ? ['category' => $category] : []),
                     'starts_at' => $week->starts_at->toImmutable()->setTimezone($this->timezone())->format('c'),
                     'ends_at' => $week->ends_at->toImmutable()->setTimezone($this->timezone())->format('c'),
                     'rows' => $rows,
@@ -266,6 +274,7 @@ class PrepareSocialPosts
             ->where('recorded_at', '<', $week->ends_at)
             ->whereIn('track_id', $trackIds)
             ->whereNotNull('car_id')
+            ->when($week->category !== null && $week->category !== AccCarClass::FreeForAll, fn ($query) => $query->whereHas('car', fn ($cars) => $cars->where('category', $week->category->value)))
             ->where(fn ($query) => $query->whereNull('is_valid')->orWhere('is_valid', true))
             ->orderBy('lap_ms')
             ->orderBy('recorded_at')
@@ -363,7 +372,7 @@ class PrepareSocialPosts
     /**
      * @param  list<array<string, mixed>>  $races
      */
-    private function dailyText(string $head, array $races): string
+    private function dailyText(string $head, array $races, Game $game): string
     {
         $wins = [];
 
@@ -381,17 +390,17 @@ class PrepareSocialPosts
         $cars = array_values(array_unique(array_filter(array_column($races, 'car'), fn (?string $car): bool => $car !== null)));
         $lines = $cars === [] ? [] : [$this->listLine($this->carsLabel($cars), $cars, count($cars))];
 
-        return $this->fitList($head, $lines, 'Winners · Ganadores', $entries, $this->footer(null));
+        return $this->fitList($head, $lines, 'Winners · Ganadores', $entries, $this->footer($game, null));
     }
 
     /**
      * @param  list<array{position: int, driver: string, car: string|null, lap_ms: int}>  $rows
      */
-    private function lapsText(string $head, array $rows): string
+    private function lapsText(string $head, array $rows, Game $game): string
     {
         $cars = array_values(array_unique(array_column($rows, 'car')));
         $single = count($cars) === 1 && $cars[0] !== null;
-        $footer = $this->footer(null);
+        $footer = $this->footer($game, null);
         $variants = [];
 
         $variants[] = $single
@@ -470,11 +479,28 @@ class PrepareSocialPosts
         return $starts->day.' '.self::MONTHS[$starts->month].' – '.$ends->day.' '.self::MONTHS[$ends->month];
     }
 
-    private function footer(?string $callToAction): string
+    private function footer(Game $game, ?string $callToAction, ?string $page = null): string
     {
-        $url = rtrim((string) config('app.url'), '/');
+        $url = rtrim((string) config('app.url'), '/').'/'.$game->value.($page === null ? '' : "/{$page}");
 
-        return ($callToAction === null ? $url : "{$callToAction} {$url}")."\n".self::HASHTAGS;
+        return ($callToAction === null ? $url : "{$callToAction} {$url}")."\n".$this->hashtags($game);
+    }
+
+    private function hashtags(Game $game): string
+    {
+        return match ($game) {
+            Game::Evo => '#AssettoCorsa #SimRacing #FastGrid',
+            Game::Acc => '#ACC #AssettoCorsaCompetizione #SimRacing #FastGrid',
+        };
+    }
+
+    private function categoryLabel(AccCarClass $category, bool $bilingual = false): string
+    {
+        if ($category !== AccCarClass::FreeForAll) {
+            return $category->value;
+        }
+
+        return $bilingual ? 'Multiclass · Multiclase' : 'Multiclass';
     }
 
     /**

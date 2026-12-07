@@ -130,7 +130,6 @@ const shortDate = (value) =>
     formatDate(
         value,
         {
-            weekday: 'short',
             day: 'numeric',
             month: 'short',
         },
@@ -222,7 +221,31 @@ function chip(en, es, style = {}) {
     );
 }
 
-function header(en, es) {
+const GAME_LABELS = { evo: 'AC EVO', acc: 'ACC' };
+
+function gameBadge(game) {
+    const name = GAME_LABELS[game];
+    if (!name) {
+        return null;
+    }
+    return box(
+        {
+            alignItems: 'center',
+            marginLeft: 22,
+            padding: '6px 18px',
+            borderRadius: 999,
+            backgroundColor: C.primary,
+            color: C.onPrimary,
+            fontFamily: 'Space Grotesk',
+            fontWeight: 700,
+            fontSize: 26,
+            letterSpacing: 2,
+        },
+        name,
+    );
+}
+
+function header(game, en, es) {
     return box(
         {
             alignItems: 'center',
@@ -250,6 +273,7 @@ function header(en, es) {
                 },
                 'FastGrid',
             ),
+            gameBadge(game),
         ),
         chip(en, es),
     );
@@ -308,7 +332,7 @@ function footer(host, ctaEn, cta) {
     );
 }
 
-function page(labelEn, label, host, ctaEn, cta, ...body) {
+function page(game, labelEn, label, host, ctaEn, cta, ...body) {
     return box(
         {
             flexDirection: 'column',
@@ -319,7 +343,7 @@ function page(labelEn, label, host, ctaEn, cta, ...body) {
             backgroundColor: C.bg,
             backgroundImage: `radial-gradient(circle at 100% 0%, rgba(198,244,50,0.14) 0%, rgba(198,244,50,0) 55%)`,
         },
-        header(labelEn, label),
+        header(game, labelEn, label),
         box(
             {
                 flexDirection: 'column',
@@ -372,7 +396,7 @@ function circuitTitle(value, size) {
     );
 }
 
-function announcement({ data, svg }, host) {
+function announcement({ data, svg, game }, host) {
     const cars = Array.isArray(data.cars) ? data.cars : [];
     const shownCars = cars.slice(0, 4);
     const restCars = cars.length - shownCars.length;
@@ -402,40 +426,69 @@ function announcement({ data, svg }, host) {
             : null,
     );
 
+    const category = data.category ? String(data.category) : null;
+    const multiclass = category === 'Multiclass';
+
     const carsBlock = box(
         {
             flexDirection: 'column',
             ...(roomy ? {} : { flex: 1, marginLeft: 24 }),
         },
-        label(
-            cars.length > 1 ? 'Cars' : 'Car',
-            cars.length > 1 ? 'Coches' : 'Coche',
-        ),
-        box(
-            { flexDirection: 'column', marginTop: roomy ? 16 : 10 },
-            ...shownCars.map((car) =>
-                box(
-                    {
-                        ...ellipsis,
-                        fontFamily: 'Inter',
-                        fontWeight: 600,
-                        fontSize: roomy ? 40 : 30,
-                        color: C.text,
-                        lineHeight: 1.3,
-                    },
-                    String(car),
-                ),
-            ),
-            restCars > 0
-                ? text(
-                      { fontSize: roomy ? 30 : 26, color: C.muted },
-                      `+${restCars} more · y ${restCars} más`,
-                  )
-                : null,
-        ),
+        category
+            ? label('Category', 'Categoría')
+            : label(
+                  cars.length > 1 ? 'Cars' : 'Car',
+                  cars.length > 1 ? 'Coches' : 'Coche',
+              ),
+        category
+            ? box(
+                  { marginTop: roomy ? 16 : 10, alignItems: 'baseline' },
+                  box(
+                      {
+                          fontFamily: 'Inter',
+                          fontWeight: 600,
+                          fontSize: roomy ? 52 : 44,
+                          color: C.text,
+                      },
+                      category,
+                  ),
+                  multiclass
+                      ? box(
+                            {
+                                marginLeft: 14,
+                                fontSize: roomy ? 30 : 26,
+                                color: C.muted,
+                            },
+                            '· Multiclase',
+                        )
+                      : null,
+              )
+            : box(
+                  { flexDirection: 'column', marginTop: roomy ? 16 : 10 },
+                  ...shownCars.map((car) =>
+                      box(
+                          {
+                              ...ellipsis,
+                              fontFamily: 'Inter',
+                              fontWeight: 600,
+                              fontSize: roomy ? 40 : 30,
+                              color: C.text,
+                              lineHeight: 1.3,
+                          },
+                          String(car),
+                      ),
+                  ),
+                  restCars > 0
+                      ? text(
+                            { fontSize: roomy ? 30 : 26, color: C.muted },
+                            `+${restCars} more · y ${restCars} más`,
+                        )
+                      : null,
+              ),
     );
 
     return page(
+        game,
         'New week',
         'Nueva semana',
         host,
@@ -524,7 +577,7 @@ function announcement({ data, svg }, host) {
     );
 }
 
-function dailyResults({ data, svg }, host) {
+function dailyResults({ data, svg, game }, host) {
     const races = Array.isArray(data.races) ? data.races : [];
     const MAX = 8;
     const shown = races.slice(0, MAX);
@@ -538,6 +591,7 @@ function dailyResults({ data, svg }, host) {
     const track = trackImage(svg, 210, 130);
 
     return page(
+        game,
         'Results',
         'Resultados',
         host,
@@ -672,7 +726,7 @@ function dailyResults({ data, svg }, host) {
     );
 }
 
-function bestLaps({ data, svg }, host) {
+function bestLaps({ data, svg, game }, host) {
     const rows = (Array.isArray(data.rows) ? data.rows : []).slice(0, 5);
     const from = shortDate(data.starts_at);
     const to = shortDate(
@@ -684,6 +738,7 @@ function bestLaps({ data, svg }, host) {
     const track = trackImage(svg, 220, 140);
 
     return page(
+        game,
         'Best laps',
         'Mejores vueltas',
         host,
@@ -708,7 +763,7 @@ function bestLaps({ data, svg }, host) {
                 from && to
                     ? text(
                           { fontSize: 30, color: C.muted, marginTop: 14 },
-                          `${from} - ${to}`,
+                          `${from} - ${to}${data.category ? ` · ${data.category}` : ''}`,
                       )
                     : null,
             ),
@@ -810,7 +865,11 @@ async function main() {
         host = new URL(payload.url).host || host;
     } catch {}
     const tree = template(
-        { data: payload.data ?? {}, svg: payload.svg ?? null },
+        {
+            data: payload.data ?? {},
+            svg: payload.svg ?? null,
+            game: payload.game ?? null,
+        },
         host,
     );
     const markup = await satori(tree, { width: WIDTH, height: HEIGHT, fonts });

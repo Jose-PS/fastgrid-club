@@ -21,9 +21,12 @@ type Channel = {
     error: string | null;
 };
 
+const GAME_LABELS: Record<string, string> = { evo: 'AC EVO', acc: 'ACC' };
+
 type SocialPost = {
     id: number;
     type: string;
+    game: string | null;
     status: string;
     text: string;
     image_url: string | null;
@@ -109,8 +112,11 @@ function PostCard({
         >
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="grid gap-1">
-                    <h3 className="font-display text-lg font-bold">
+                    <h3 className="flex flex-wrap items-center gap-2 font-display text-lg font-bold">
                         {t(`admin.social.type.${post.type}`)}
+                        {post.game === null ? null : (
+                            <Badge>{GAME_LABELS[post.game] ?? post.game}</Badge>
+                        )}
                     </h3>
                     <p className="text-sm text-muted">
                         {post.created_at === null

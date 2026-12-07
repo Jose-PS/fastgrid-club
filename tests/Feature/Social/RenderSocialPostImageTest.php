@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Actions\Social\RenderSocialPostImage;
 use App\Enums\SocialPostType;
 use App\Jobs\RenderSocialPostImageJob;
+use App\Models\Server;
 use App\Models\SocialPost;
 use Illuminate\Contracts\Process\ProcessResult;
 use Illuminate\Process\PendingProcess;
@@ -111,4 +112,13 @@ test('the job renders the image, skips posts that already have one and throws wh
     expect(fn () => (new RenderSocialPostImageJob($pending))->handle(app(RenderSocialPostImage::class)))
         ->toThrow(RuntimeException::class)
         ->and($pending->fresh()->image_path)->toBeNull();
+});
+
+test('the render payload carries the game of the post server', function () {
+    fakeRenderer();
+    $post = SocialPost::factory()->create(['server_id' => Server::factory()->acc()->create()->id, 'data' => ['circuit' => 'Spa']]);
+
+    app(RenderSocialPostImage::class)->handle($post);
+
+    Process::assertRan(fn (PendingProcess $process): bool => json_decode($process->input, true)['game'] === 'acc');
 });

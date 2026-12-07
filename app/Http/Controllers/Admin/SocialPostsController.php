@@ -101,6 +101,7 @@ class SocialPostsController extends Controller
     private function posts(array $statuses, ?int $limit): array
     {
         return SocialPost::query()
+            ->with('server')
             ->whereIn('status', array_map(fn (SocialPostStatus $status): string => $status->value, $statuses))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
@@ -109,6 +110,7 @@ class SocialPostsController extends Controller
             ->map(fn (SocialPost $post): array => [
                 'id' => $post->id,
                 'type' => $post->type->value,
+                'game' => $post->game()?->value,
                 'status' => $post->status->value,
                 'text' => $post->text,
                 'image_url' => $post->image_path === null ? null : Storage::disk('public')->url($post->image_path),

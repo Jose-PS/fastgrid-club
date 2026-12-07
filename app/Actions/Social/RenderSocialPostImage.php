@@ -83,6 +83,7 @@ class RenderSocialPostImage
     {
         return json_encode([
             'type' => $post->type->value,
+            'game' => $post->game()?->value,
             'data' => $post->data,
             'svg' => $this->svg($post),
             'url' => rtrim((string) config('app.url'), '/'),

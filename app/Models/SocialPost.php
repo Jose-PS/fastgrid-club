@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Game;
 use App\Enums\SocialPostStatus;
 use App\Enums\SocialPostType;
 use Database\Factories\SocialPostFactory;
@@ -52,6 +53,11 @@ class SocialPost extends Model
             'approved_at' => 'datetime',
             'published_at' => 'datetime',
         ];
+    }
+
+    public function game(): ?Game
+    {
+        return $this->server?->game;
     }
 
     /**

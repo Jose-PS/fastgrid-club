@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Actions\Social\PrepareSocialPosts;
+use App\Enums\AccCarClass;
+use App\Enums\Game;
 use App\Enums\SocialPostStatus;
 use App\Enums\SocialPostType;
 use App\Enums\WeekStatus;
@@ -181,12 +183,87 @@ test('races from today, from before the recent window or without a classified wi
     expect(SocialPost::query()->count())->toBe(0);
 });
 
-test('acc races do not create evo daily results posts', function () {
+test('evo and acc races on the same day create one post each with their own server, link and hashtags', function () {
+    $evo = Server::factory()->create();
+    $acc = Server::factory()->acc()->create();
+
+    socialRace($evo, '2026-11-16 17:00:00', Track::factory()->create(['display' => 'Monza GP']));
+    socialRace($acc, '2026-11-16 18:00:00', Track::factory()->acc()->create(['display' => 'Spa']), [
+        'car_id' => Car::factory()->acc()->create(['display_name' => 'Ferrari 296 GT3'])->id,
+    ]);
+
+    expect(app(PrepareSocialPosts::class)->handle(socialNow()))->toBe(2);
+
+    $evoPost = SocialPost::query()->where('server_id', $evo->id)->sole();
+    $accPost = SocialPost::query()->where('server_id', $acc->id)->sole();
+
+    expect($evoPost->key)->not->toBe($accPost->key)
+        ->and($evoPost->game())->toBe(Game::Evo)
+        ->and($accPost->game())->toBe(Game::Acc)
+        ->and($evoPost->text)->toEndWith("https://fastgrid.club/evo\n#AssettoCorsa #SimRacing #FastGrid")
+        ->and($accPost->text)->toContain('Spa', 'Ferrari 296 GT3')
+        ->and($accPost->text)->toEndWith("https://fastgrid.club/acc\n#ACC #AssettoCorsaCompetizione #SimRacing #FastGrid")
+        ->and(mb_strlen($accPost->text))->toBeLessThanOrEqual(280);
+});
+
+test('an acc week is announced with its category instead of cars and links to its proposals', function () {
+    $track = Track::factory()->acc()->create(['display' => 'Misano']);
     $server = Server::factory()->acc()->create();
+    $gt3 = socialWeek(['server_id' => $server->id, 'status' => WeekStatus::Scheduled, 'track_id' => $track->id, 'category' => AccCarClass::Gt3, 'resolved_at' => socialNow()->subHour()]);
+    $free = Week::factory()->startingAt(CarbonImmutable::parse('2026-11-17 12:00:00', 'UTC'))->create(['server_id' => $server->id, 'status' => WeekStatus::Scheduled, 'track_id' => $track->id, 'category' => AccCarClass::FreeForAll, 'resolved_at' => socialNow()->subHour()]);
 
-    socialRace($server, '2026-11-16 17:00:00', Track::factory()->acc()->create());
+    expect(app(PrepareSocialPosts::class)->handle(socialNow()))->toBe(2);
 
-    expect(app(PrepareSocialPosts::class)->handle(socialNow()))->toBe(0);
+    $gt3Post = SocialPost::query()->where('week_id', $gt3->id)->sole();
+    $freePost = SocialPost::query()->where('week_id', $free->id)->sole();
+
+    expect($gt3Post->data['category'])->toBe('GT3')
+        ->and($gt3Post->data['cars'])->toBe([])
+        ->and($gt3Post->text)->toContain('Misano', 'Category · Categoría: GT3', 'Vote and race · Vota y corre 👉 https://fastgrid.club/acc/proposals')
+        ->and($gt3Post->text)->not->toContain('Cars')
+        ->and($gt3Post->text)->toEndWith('#ACC #AssettoCorsaCompetizione #SimRacing #FastGrid')
+        ->and($freePost->data['category'])->toBe('Multiclass')
+        ->and($freePost->text)->toContain('Category · Categoría: Multiclass · Multiclase')
+        ->and(mb_strlen($freePost->text))->toBeLessThanOrEqual(280);
+});
+
+test('an evo week announcement links to its proposals and keeps the evo hashtags without category', function () {
+    $track = Track::factory()->create(['display' => 'Monza GP']);
+    socialWeek(['status' => WeekStatus::Scheduled, 'track_id' => $track->id, 'resolved_at' => socialNow()->subHour()]);
+
+    app(PrepareSocialPosts::class)->handle(socialNow());
+
+    $post = SocialPost::query()->sole();
+
+    expect($post->text)->toContain('https://fastgrid.club/evo/proposals')
+        ->and($post->text)->toEndWith('#AssettoCorsa #SimRacing #FastGrid')
+        ->and($post->data)->not->toHaveKey('category');
+});
+
+test('acc best laps only count the laps of the week category and multiclass counts them all', function () {
+    $track = Track::factory()->acc()->create(['display' => 'Spa']);
+    $server = Server::factory()->acc()->create();
+    $gt3Car = Car::factory()->acc()->create(['display_name' => 'Audi R8 LMS', 'category' => 'GT3']);
+    $gt4Car = Car::factory()->acc(1)->create(['display_name' => 'Porsche Cayman GT4', 'category' => 'GT4']);
+
+    $gt3Week = socialWeek(['server_id' => $server->id, 'status' => WeekStatus::Finished, 'track_id' => $track->id, 'category' => AccCarClass::Gt3, 'resolved_at' => socialNow()->subDays(8)]);
+    socialLap($gt3Week, $track, Driver::factory()->create(['last_name' => 'Ana']), $gt3Car, 139_000);
+    socialLap($gt3Week, $track, Driver::factory()->create(['last_name' => 'Beto']), $gt4Car, 120_000);
+
+    $freeWeek = socialWeek(['server_id' => Server::factory()->acc()->create(['slug' => 'acc-2'])->id, 'status' => WeekStatus::Finished, 'track_id' => $track->id, 'category' => AccCarClass::FreeForAll, 'resolved_at' => socialNow()->subDays(8)]);
+    socialLap($freeWeek, $track, Driver::factory()->create(['last_name' => 'Cris']), $gt3Car, 140_000);
+    socialLap($freeWeek, $track, Driver::factory()->create(['last_name' => 'Dani']), $gt4Car, 150_000);
+
+    app(PrepareSocialPosts::class)->handle(socialNow());
+
+    $gt3Post = SocialPost::query()->where('week_id', $gt3Week->id)->sole();
+    $freePost = SocialPost::query()->where('week_id', $freeWeek->id)->sole();
+
+    expect($gt3Post->data['category'])->toBe('GT3')
+        ->and(array_column($gt3Post->data['rows'], 'driver'))->toBe(['Ana'])
+        ->and($gt3Post->text)->toContain('Spa · GT3', 'https://fastgrid.club/acc')
+        ->and(array_column($freePost->data['rows'], 'driver'))->toBe(['Cris', 'Dani'])
+        ->and($freePost->text)->toContain('Spa · Multiclass');
 });
 
 test('only race sessions count for the daily results', function () {
