@@ -35,8 +35,7 @@ class ServerDriverManager
         return new ZinoPanelDriver(
             $server,
             $url,
-            isset($entry['user']) ? (string) $entry['user'] : null,
-            isset($entry['password']) ? (string) $entry['password'] : null,
+            isset($entry['token']) ? (string) $entry['token'] : null,
             new ServerCircuitBreaker,
         );
     }

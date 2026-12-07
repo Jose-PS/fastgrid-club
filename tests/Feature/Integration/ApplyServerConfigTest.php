@@ -29,7 +29,7 @@ const APPLY_CARS = ['preset_695b_mech_1', 'preset_75t_mech_1'];
 
 function applyServer(array $attributes = []): Server
 {
-    config(['servers.main' => ['url' => ZINO_URL, 'user' => ZINO_USER, 'password' => ZINO_PASS]]);
+    config(['servers.main' => ['url' => ZINO_URL, 'token' => ZINO_TOKEN]]);
 
     return Server::factory()->create($attributes + [
         'driver' => 'zino_panel',
@@ -80,10 +80,9 @@ function applyAction(): ApplyServerConfig
 function assertNoApplyLeak(string $text): void
 {
     expect($text)->not->toContain('Authorization')
-        ->not->toContain(ZINO_USER)
-        ->not->toContain(ZINO_PASS)
+        ->not->toContain(ZINO_TOKEN)
         ->not->toContain('fixture-secret')
-        ->not->toContain('Basic ');
+        ->not->toContain('Bearer ');
 }
 
 function assertNoApplySecrets(): void

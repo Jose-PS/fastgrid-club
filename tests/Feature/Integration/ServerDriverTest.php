@@ -136,8 +136,8 @@ test('the server seeder is idempotent', function () {
 test('the servers config reads every value from the environment', function () {
     $source = (string) file_get_contents(config_path('servers.php'));
 
-    expect($source)->toContain("env('SERVER_URL')", "env('SERVER_USER')", "env('SERVER_PASS')")
+    expect($source)->toContain("env('SERVER_URL')", "env('SERVER_TOKEN')")
         ->and($source)->not->toContain('http')
-        ->and(substr_count($source, "=> env('"))->toBe(3)
-        ->and(substr_count($source, '=>'))->toBe(4);
+        ->and(substr_count($source, "=> env('"))->toBe(2)
+        ->and(substr_count($source, '=>'))->toBe(3);
 });

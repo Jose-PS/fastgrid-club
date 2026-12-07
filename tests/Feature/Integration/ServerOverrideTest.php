@@ -131,7 +131,7 @@ function ovrReconcile(Server $server): ReconcileResult
 
 function ovrZinoServer(): Server
 {
-    config(['servers.main' => ['url' => ZINO_URL, 'user' => ZINO_USER, 'password' => ZINO_PASS]]);
+    config(['servers.main' => ['url' => ZINO_URL, 'token' => ZINO_TOKEN]]);
 
     return Server::factory()->create([
         'driver' => ServerDriverType::ZinoPanel,

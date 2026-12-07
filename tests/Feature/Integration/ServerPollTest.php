@@ -108,8 +108,7 @@ test('a failure creates an integration event without secrets', function () {
     expect($event->server_id)->toBe($server->id)
         ->and($event->type)->toBe(IntegrationEventType::PollFailed)
         ->and($event->summary)->toContain('HTTP 500')
-        ->and($event->summary)->not->toContain(ZINO_PASS)
-        ->and($event->summary)->not->toContain(ZINO_USER)
+        ->and($event->summary)->not->toContain(ZINO_TOKEN)
         ->and($event->created_at)->not->toBeNull();
 });
 

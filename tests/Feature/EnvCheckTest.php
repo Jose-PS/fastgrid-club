@@ -28,9 +28,9 @@ test('it reports every missing required variable', function () {
 });
 
 test('it names the missing variable in the message', function () {
-    $problems = environmentFrom(completeEnvironment(['SERVER_PASS' => null]))->problems();
+    $problems = environmentFrom(completeEnvironment(['SERVER_TOKEN' => null]))->problems();
 
-    expect($problems)->toBe(['Falta la variable de entorno obligatoria SERVER_PASS.']);
+    expect($problems)->toBe(['Falta la variable de entorno obligatoria SERVER_TOKEN.']);
 });
 
 test('it rejects debug mode and a non production environment', function () {

@@ -38,10 +38,9 @@ function zinoChain(Throwable $exception): string
 function assertNoSecrets(string $text): void
 {
     expect($text)->not->toContain('Authorization')
-        ->not->toContain(ZINO_USER)
-        ->not->toContain(ZINO_PASS)
+        ->not->toContain(ZINO_TOKEN)
         ->not->toContain('fixture-secret')
-        ->not->toContain('Basic ');
+        ->not->toContain('Bearer ');
 }
 
 test('status, live, logs and catalog are mapped from the panel', function () {
@@ -110,13 +109,13 @@ test('live maps drivers with the internal car name and no ids', function () {
         ->and($live->drivers[1]->lastLapMs)->toBeNull();
 });
 
-test('requests use basic auth against the configured base url', function () {
+test('requests send the bearer token against the configured base url', function () {
     zinoFake();
 
     zinoDriver()->status();
 
     Http::assertSent(fn (Request $request): bool => $request->url() === ZINO_URL.'/api/server/status'
-        && $request->header('Authorization') === ['Basic '.base64_encode(ZINO_USER.':'.ZINO_PASS)]);
+        && $request->header('Authorization') === ['Bearer '.ZINO_TOKEN]);
 });
 
 test('current config maps the form without any password', function () {
@@ -231,18 +230,18 @@ test('apply rejected by the panel keeps the panel error text', function () {
     expect($result->ok)->toBeFalse()->and($result->message)->toContain('track not installed');
 });
 
-test('apply redacts the panel credentials and the form passwords from the panel error text', function () {
-    $error = 'bad login '.ZINO_USER.':'.ZINO_PASS.' and fixture-secret-admin_password in /srv';
+test('apply redacts the panel token and the form passwords from the panel error text', function () {
+    $error = 'bad login '.ZINO_TOKEN.' and fixture-secret-admin_password in /srv';
     zinoFake(['POST /api/server/apply' => Http::response(['ok' => false, 'error' => $error])]);
 
     $result = zinoDriver()->apply(zinoPlan());
 
-    expect($result->message)->toBe('zino_panel apply: bad login [redacted]:[redacted] and [redacted] in /srv');
+    expect($result->message)->toBe('zino_panel apply: bad login [redacted] and [redacted] in /srv');
     assertNoSecrets($result->message);
 });
 
-test('start redacts the panel credentials from an http error text', function () {
-    zinoFake(['POST /api/server/start' => Http::response(['error' => 'denied for '.ZINO_PASS], 500)]);
+test('start redacts the panel token from an http error text', function () {
+    zinoFake(['POST /api/server/start' => Http::response(['error' => 'denied for '.ZINO_TOKEN], 500)]);
 
     $result = zinoDriver()->start();
 
@@ -295,7 +294,7 @@ test('apply and start never throw on network or http failures and never retry', 
     expect($posts)->toBe(2);
     assertNoSecrets($apply->message.$start->message);
 })->with([
-    'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out Authorization: Basic abc'), 'timeout'],
+    'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out Authorization: Bearer abc'), 'timeout'],
     'connection' => [fn () => throw new ConnectionException('cURL error 7: refused'), 'connection failed'],
     'http 500' => [fn () => Http::response('<html>fixture-secret-body</html>', 500), 'HTTP 500'],
 ]);
@@ -328,7 +327,7 @@ test('reads throw a sanitized exception and retry twice on timeouts and 5xx', fu
 
     expect($attempts)->toBe(3);
 })->with([
-    'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out Authorization: Basic abc'), 'timeout'],
+    'timeout' => [fn () => throw new ConnectionException('cURL error 28: Operation timed out Authorization: Bearer abc'), 'timeout'],
     'http 500' => [fn () => Http::response('{"error":"fixture-secret-driver_password"}', 500), 'HTTP 500'],
 ]);
 
@@ -403,7 +402,7 @@ test('the manager resolves the zino driver with its config entry', function () {
 });
 
 test('the manager falls back to the server base url', function () {
-    config(['servers.main' => ['url' => null, 'user' => 'u', 'password' => 'p']]);
+    config(['servers.main' => ['url' => null, 'token' => 't']]);
     $server = Server::factory()->create(['driver' => ServerDriverType::ZinoPanel, 'credentials_ref' => 'main', 'base_url' => 'http://fallback.test:8090']);
     zinoFake();
 
@@ -420,7 +419,7 @@ test('the manager fails clearly when the config entry or url is missing', functi
 })->throws(ServerDriverException::class, 'zino_panel')->with([
     'no ref' => [null, []],
     'no entry' => ['main', []],
-    'no url' => ['main', ['main' => ['url' => null, 'user' => 'u', 'password' => 'p']]],
+    'no url' => ['main', ['main' => ['url' => null, 'token' => 't']]],
 ]);
 
 test('apply writes the hour, a fixed time multiplier and the static weather in every session', function () {

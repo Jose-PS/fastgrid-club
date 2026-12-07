@@ -110,8 +110,7 @@ class ZinoPanelDriver implements ServerDriver
     public function __construct(
         private readonly Server $server,
         private readonly string $baseUrl,
-        private readonly ?string $user,
-        private readonly ?string $password,
+        #[\SensitiveParameter] private readonly ?string $token,
         private readonly ServerCircuitBreaker $breaker,
     ) {}
 
@@ -483,7 +482,7 @@ class ZinoPanelDriver implements ServerDriver
     private function panelText(string $text): string
     {
         $secrets = array_filter(
-            [$this->user, $this->password, ...$this->formSecrets],
+            [$this->token, ...$this->formSecrets],
             fn (?string $secret): bool => $secret !== null && $secret !== '',
         );
 
@@ -566,8 +565,8 @@ class ZinoPanelDriver implements ServerDriver
             ->connectTimeout(self::CONNECT_TIMEOUT)
             ->timeout($timeout);
 
-        if ($this->user !== null && $this->user !== '') {
-            $pending = $pending->withBasicAuth($this->user, (string) $this->password);
+        if ($this->token !== null && $this->token !== '') {
+            $pending = $pending->withToken($this->token);
         }
 
         if ($retry) {

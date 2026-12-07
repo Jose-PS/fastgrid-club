@@ -11,8 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 
 const ZINO_URL = 'http://panel.test:8090';
-const ZINO_USER = 'panel-user';
-const ZINO_PASS = 'panel-pass-xyz';
+const ZINO_TOKEN = 'panel-token-xyz';
 
 /**
  * @return array<string, mixed>
@@ -24,7 +23,7 @@ function zinoFixture(string $name): array
 
 function zinoServer(): Server
 {
-    config(['servers.main' => ['url' => ZINO_URL, 'user' => ZINO_USER, 'password' => ZINO_PASS]]);
+    config(['servers.main' => ['url' => ZINO_URL, 'token' => ZINO_TOKEN]]);
 
     return Server::factory()->create(['driver' => ServerDriverType::ZinoPanel, 'credentials_ref' => 'main']);
 }

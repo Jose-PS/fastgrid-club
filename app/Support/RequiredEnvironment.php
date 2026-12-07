@@ -26,8 +26,7 @@ class RequiredEnvironment
         'GOOGLE_CLIENT_ID',
         'GOOGLE_CLIENT_SECRET',
         'SERVER_URL',
-        'SERVER_USER',
-        'SERVER_PASS',
+        'SERVER_TOKEN',
         'TRUSTED_PROXIES',
     ];
 
