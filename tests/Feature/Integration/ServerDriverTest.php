@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Game;
 use App\Enums\RaceDurationType;
 use App\Enums\ServerDriverType;
 use App\Enums\TrackMode;
@@ -124,7 +125,7 @@ test('the server seeder is idempotent', function () {
 
     $server = Server::query()->where('slug', 'main')->sole();
 
-    expect(Server::query()->count())->toBe(1)
+    expect(Server::query()->where('game', Game::Evo)->count())->toBe(1)
         ->and($server->name)->toBe('FastGrid')
         ->and($server->ingame_prefix)->toBe('FastGrid')
         ->and($server->max_players)->toBe(24)
@@ -136,8 +137,8 @@ test('the server seeder is idempotent', function () {
 test('the servers config reads every value from the environment', function () {
     $source = (string) file_get_contents(config_path('servers.php'));
 
-    expect($source)->toContain("env('SERVER_URL')", "env('SERVER_TOKEN')")
+    expect($source)->toContain("env('SERVER_URL')", "env('SERVER_TOKEN')", "env('SERVER_ACC_URL')", "env('SERVER_ACC_TOKEN')")
         ->and($source)->not->toContain('http')
-        ->and(substr_count($source, "=> env('"))->toBe(2)
-        ->and(substr_count($source, '=>'))->toBe(3);
+        ->and(substr_count($source, "=> env('"))->toBe(4)
+        ->and(substr_count($source, '=>'))->toBe(6);
 });

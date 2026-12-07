@@ -64,6 +64,6 @@ class DefaultConfigController extends Controller
 
     private function activeServer(): Server
     {
-        return Server::query()->where('is_active', true)->orderBy('id')->firstOrFail();
+        return Server::query()->primary()->firstOrFail();
     }
 }

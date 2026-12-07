@@ -14,7 +14,9 @@ use App\Models\ConfigApplication;
 use App\Models\IntegrationEvent;
 use App\Models\Server;
 use App\Models\User;
+use App\Support\AccServerStatus;
 use App\Support\AdminServerStatus;
+use App\Support\AdminServerTabs;
 use App\Support\Translations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,15 +30,30 @@ class ServersController extends Controller
 
     private const int HISTORY_DAYS = 30;
 
-    public function index(Translations $translations, AdminServerStatus $status): Response
+    public function index(Request $request, Translations $translations, AdminServerStatus $status, AdminServerTabs $tabs, AccServerStatus $accStatus): Response
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $acc = $tabs->requestedAcc($request);
+
+        if ($acc !== null) {
+            return Inertia::render('admin/servers', [
+                'pageTranslations' => $translations->forGroups(['admin']),
+                'serverTabs' => $tabs->props($acc),
+                'acc' => $accStatus->handle($acc),
+                'server' => null,
+                'applications' => null,
+                'events' => null,
+            ]);
+        }
+
+        $server = Server::query()->primary()->first();
 
         return Inertia::render('admin/servers', [
             'pageTranslations' => $translations->forGroups(['admin']),
             'server' => $server === null ? null : $status->detail($server),
             'applications' => $server === null ? null : $this->applications($server),
             'events' => $server === null ? null : $this->events($server),
+            'serverTabs' => $tabs->props(null),
+            'acc' => null,
         ]);
     }
 

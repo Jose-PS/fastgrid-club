@@ -7,6 +7,7 @@ namespace App\Actions\Catalog;
 use App\Actions\Integration\RecordIntegrationFailure;
 use App\Actions\Integration\RecordIntegrationSuccess;
 use App\Enums\IntegrationEventType;
+use App\Integration\Server\AccServerDriver;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\CatalogSync;
@@ -21,6 +22,7 @@ class RunCatalogSync
     public function __construct(
         private readonly ServerDriverManager $drivers,
         private readonly SyncCatalog $syncCatalog,
+        private readonly SyncAccCatalog $syncAccCatalog,
         private readonly RecordIntegrationFailure $recordFailure,
         private readonly RecordIntegrationSuccess $recordSuccess,
     ) {}
@@ -31,7 +33,11 @@ class RunCatalogSync
     public function handle(Server $server, ?User $actor = null): CatalogSync
     {
         try {
-            $sync = $this->syncCatalog->handle($server, $this->drivers->for($server)->catalog(), null, $actor);
+            $driver = $this->drivers->for($server);
+
+            $sync = $driver instanceof AccServerDriver
+                ? $this->syncAccCatalog->handle($server, $driver->accCatalog(), $actor)
+                : $this->syncCatalog->handle($server, $driver->catalog(), null, $actor);
         } catch (ServerDriverException $exception) {
             $this->recordFailure->handle($server, IntegrationEventType::SyncFailed, $exception->getMessage());
 

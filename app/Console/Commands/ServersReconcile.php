@@ -21,6 +21,7 @@ class ServersReconcile extends Command
 
         $servers = Server::query()
             ->where('is_active', true)
+            ->withWeeklyPlan()
             ->when(is_string($slug) && $slug !== '', fn ($query) => $query->where('slug', $slug))
             ->get();
 

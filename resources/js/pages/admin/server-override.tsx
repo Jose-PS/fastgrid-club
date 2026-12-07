@@ -3,6 +3,10 @@ import { Zap } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { warningClass } from '@/components/account-styles';
+import { AccOverride } from '@/components/admin/acc-override';
+import type { AccOverrideData } from '@/components/admin/acc-override';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import { CarsTab } from '@/components/admin/server-override/cars-tab';
 import type {
     ActiveOverride,
@@ -59,7 +63,7 @@ type PageProps = {
 
 const tabQueryKey = 'tab';
 
-export default function AdminServerOverride({
+function EvoOverride({
     server,
     config,
     configError,
@@ -376,5 +380,29 @@ export default function AdminServerOverride({
                 />
             </form>
         </>
+    );
+}
+
+export default function AdminServerOverride({
+    serverTabs,
+    acc,
+    ...evo
+}: PageProps & {
+    serverTabs: ServerTabsData;
+    acc: AccOverrideData | null;
+}) {
+    const t = useT();
+
+    return (
+        <ServerTabs servers={serverTabs}>
+            {acc === null ? (
+                <EvoOverride {...evo} />
+            ) : (
+                <>
+                    <Head title={t('admin.override.title')} />
+                    <AccOverride acc={acc} />
+                </>
+            )}
+        </ServerTabs>
     );
 }

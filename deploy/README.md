@@ -61,6 +61,7 @@ Caddy compartido (/opt/edge, proyecto de compose `edge`, puertos 80/443)
    - `MAIL_*`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `STEAM_API_KEY` (opcional).
    - `MAIL_SCHEME` solo admite `smtp` (STARTTLS en el 587, la plantilla lo trae así) o `smtps` (TLS directo, normalmente el 465). `tls` no es válido y provoca un 500 al pedir el enlace mágico.
    - `SERVER_TOKEN`: token Bearer de la API del servidor de juego (mínimo 32 caracteres), el mismo valor que `API_TOKEN` en el servidor. `SERVER_URL` apunta a `http://acevo-server:8090` por la red `games`.
+   - `SERVER_ACC_URL` y `SERVER_ACC_TOKEN` (opcionales): API del servidor de ACC (`http://acc-server:8090` y el `API_TOKEN` de `~/acc-server/.env`). La fila `acc` se crea inactiva y con la planificación pausada; se activa a mano cuando están puestas.
    - `IMAGE_TAG`: SHA de la imagen a desplegar.
    - `BACKUP_AGE_RECIPIENT`: clave pública age (ver «Backups de PostgreSQL»). `BACKUP_TIME` (por defecto `04:30`) y `BACKUP_RCLONE_REMOTE` (vacío: solo copia local) son opcionales.
    Sin las variables obligatorias el contenedor se niega a arrancar: `php artisan env:check` (lo ejecuta el entrypoint) imprime cada variable que falta y sale con error.

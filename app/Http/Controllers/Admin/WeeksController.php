@@ -29,7 +29,7 @@ class WeeksController extends Controller
 
     public function index(Translations $translations, ProposalListing $listing, ForceWeek $forceWeek, AdminServerStatus $status): Response
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
         $now = CarbonImmutable::now();
 
         $weeks = $server === null ? collect() : $server->weeks()

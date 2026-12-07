@@ -25,7 +25,7 @@ class AdminController extends Controller
         $user = $request->user();
         assert($user instanceof User);
 
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
         $now = CarbonImmutable::now();
         $currentStart = $calendar->weekStartFor($now);
 

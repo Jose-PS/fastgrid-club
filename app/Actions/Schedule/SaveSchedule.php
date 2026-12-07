@@ -72,6 +72,7 @@ class SaveSchedule
     {
         return Server::query()
             ->where('is_active', true)
+            ->withWeeklyPlan()
             ->orderBy('id')
             ->get()
             ->map(fn (Server $server): ReconcileResult => $this->reapplyServerConfig->handle($user, $server))

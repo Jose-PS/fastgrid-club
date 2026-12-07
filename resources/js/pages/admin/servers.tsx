@@ -3,7 +3,11 @@ import { useState } from 'react';
 import { sectionClass, sectionTitleClass } from '@/components/account-styles';
 import { HistoryPagination } from '@/components/admin/history-pagination';
 import type { HistoryPage } from '@/components/admin/history-pagination';
+import { AccServerState } from '@/components/admin/acc-server-state';
+import type { AccServerInfo } from '@/components/admin/acc-server-state';
 import type { ServerSummary } from '@/components/admin/server-types';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,7 +78,7 @@ function Fact({
     );
 }
 
-export default function AdminServers({
+function EvoServers({
     server,
     applications,
     events,
@@ -791,5 +795,36 @@ export default function AdminServers({
                 )}
             </div>
         </>
+    );
+}
+
+export default function AdminServers({
+    serverTabs,
+    acc,
+    ...evo
+}: {
+    serverTabs: ServerTabsData;
+    acc: AccServerInfo | null;
+    server: ServerDetail | null;
+    applications: HistoryPage<Application> | null;
+    events: HistoryPage<IntegrationEventRow> | null;
+}) {
+    const t = useT();
+    const { locale } = usePage<{ locale: string }>().props;
+
+    return (
+        <ServerTabs servers={serverTabs}>
+            {acc === null ? (
+                <EvoServers {...evo} />
+            ) : (
+                <div className="grid gap-7">
+                    <Head title={t('admin.servers.title')} />
+                    <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
+                        {t('admin.servers.title')}
+                    </h1>
+                    <AccServerState acc={acc} locale={locale} />
+                </div>
+            )}
+        </ServerTabs>
     );
 }

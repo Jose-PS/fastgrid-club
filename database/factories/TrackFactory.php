@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\Game;
 use App\Enums\TrackMode;
 use App\Models\Track;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -24,6 +25,7 @@ class TrackFactory extends Factory
         $lengthM = fake()->numberBetween(2500, 7000);
 
         return [
+            'game' => Game::Evo,
             'mode' => TrackMode::RaceWeekend,
             'token' => "{$track}|{$layout}|{$eventName}|{$lengthM}",
             'display' => ucfirst($track),
@@ -79,5 +81,16 @@ class TrackFactory extends Factory
     public function notProposable(): static
     {
         return $this->state(fn (): array => ['proposable' => false]);
+    }
+
+    public function acc(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'game' => Game::Acc,
+            'mode' => null,
+            'token' => $attributes['track'],
+            'layout' => '',
+            'event_name' => '',
+        ]);
     }
 }

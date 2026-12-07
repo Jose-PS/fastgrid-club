@@ -24,7 +24,7 @@ final class PublicStatus
 
     public function activeServer(): ?Server
     {
-        return Server::query()->where('is_active', true)->orderBy('id')->first();
+        return Server::query()->primary()->first();
     }
 
     public function currentWeek(?Server $server, CarbonImmutable $now, bool $withCars = false): ?Week

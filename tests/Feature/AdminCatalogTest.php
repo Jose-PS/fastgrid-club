@@ -228,3 +228,15 @@ test('a track covered by the slug map is not listed as missing its svg', functio
             ->where('tracks.0.has_svg', true)
             ->where('missingSvgWeeks', []));
 });
+
+test('the evo car lists and the evo override options never offer acc cars', function () {
+    $evoCar = Car::factory()->create(['display_name' => 'Evo car']);
+    Car::factory()->acc(36)->create(['display_name' => 'Acc car']);
+    Server::factory()->create(['is_active' => true]);
+
+    $this->actingAs($this->admin)->get(route('admin.catalog.index'))
+        ->assertInertia(fn (Assert $page) => $page->has('cars', 1)->where('cars.0.id', $evoCar->id));
+
+    $this->actingAs($this->admin)->get(route('admin.override.show'))
+        ->assertInertia(fn (Assert $page) => $page->has('options.cars', 1)->where('options.cars.0.id', $evoCar->id));
+});

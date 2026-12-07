@@ -8,6 +8,7 @@ use App\Actions\Servers\ApplyServerOverride;
 use App\Actions\Servers\EndServerOverride;
 use App\Actions\Servers\ServerOverrideResult;
 use App\Enums\ConfigApplicationStatus;
+use App\Enums\Game;
 use App\Enums\InitialGrip;
 use App\Enums\RaceDurationType;
 use App\Enums\ReconcileResult;
@@ -27,7 +28,9 @@ use App\Models\Server;
 use App\Models\ServerOverride;
 use App\Models\Track;
 use App\Models\User;
+use App\Support\AccOverridePage;
 use App\Support\AdminServerStatus;
+use App\Support\AdminServerTabs;
 use App\Support\Translations;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -38,8 +41,18 @@ use Throwable;
 
 class ServerOverrideController extends Controller
 {
-    public function show(Translations $translations, ServerDriverManager $drivers, AdminServerStatus $status): Response
+    public function show(Request $request, Translations $translations, ServerDriverManager $drivers, AdminServerStatus $status, AdminServerTabs $tabs, AccOverridePage $accPage): Response
     {
+        $acc = $tabs->requestedAcc($request);
+
+        if ($acc !== null) {
+            return Inertia::render('admin/server-override', [
+                'pageTranslations' => $translations->forGroups(['admin', 'props']),
+                'serverTabs' => $tabs->props($acc),
+                'acc' => $accPage->props($acc),
+            ]);
+        }
+
         $server = $this->activeServer();
         $panel = $this->panelConfig($drivers, $server);
 
@@ -51,6 +64,8 @@ class ServerOverrideController extends Controller
             'override' => $this->activeOverride($server),
             'players' => $status->live($server)['players'],
             'options' => $this->options(),
+            'serverTabs' => $tabs->props(null),
+            'acc' => null,
         ]);
     }
 
@@ -108,7 +123,7 @@ class ServerOverrideController extends Controller
 
     private function activeServer(): Server
     {
-        return Server::query()->where('is_active', true)->orderBy('id')->firstOrFail();
+        return Server::query()->primary()->firstOrFail();
     }
 
     /**
@@ -130,7 +145,7 @@ class ServerOverrideController extends Controller
      */
     private function formFrom(EditableConfig $config): array
     {
-        $cars = Car::query()->whereIn('internal_name', $config->carRefs)->where('active', true)->pluck('id')->sort()->values()->all();
+        $cars = Car::query()->ofGame(Game::Evo)->whereIn('internal_name', $config->carRefs)->where('active', true)->pluck('id')->sort()->values()->all();
 
         return [
             'server_name' => $config->serverName,
@@ -187,8 +202,8 @@ class ServerOverrideController extends Controller
         }
 
         $plan = $override->plan;
-        $cars = Car::query()->whereIn('internal_name', (array) ($plan['car_refs'] ?? []))->orderBy('display_name')->pluck('display_name')->all();
-        $track = Track::query()->where('token', (string) ($plan['track_ref'] ?? ''))->first();
+        $cars = Car::query()->ofGame(Game::Evo)->whereIn('internal_name', (array) ($plan['car_refs'] ?? []))->orderBy('display_name')->pluck('display_name')->all();
+        $track = Track::query()->ofGame(Game::Evo)->where('token', (string) ($plan['track_ref'] ?? ''))->first();
 
         return [
             'id' => $override->id,
@@ -246,7 +261,7 @@ class ServerOverrideController extends Controller
         return [
             'tracks' => $tracks,
             'cars' => CatalogCarResource::collection(
-                Car::query()->where('active', true)->orderBy('display_name')->orderBy('id')->get(),
+                Car::query()->ofGame(Game::Evo)->where('active', true)->orderBy('display_name')->orderBy('id')->get(),
             )->resolve(),
             'enums' => [
                 'mode' => array_column(TrackMode::cases(), 'value'),

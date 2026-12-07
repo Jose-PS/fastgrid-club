@@ -6,6 +6,7 @@ namespace Database\Seeders;
 
 use App\Actions\Stats\LogResults;
 use App\Actions\Stats\RebuildBestLaps;
+use App\Enums\Game;
 use App\Enums\TrackMode;
 use App\Enums\WeekStatus;
 use App\Integration\Server\Log\SessionType;
@@ -49,7 +50,7 @@ class DemoStatsSeeder extends Seeder
         $this->clean();
 
         $server = Server::query()->where('slug', 'main')->first()
-            ?? Server::query()->orderBy('id')->first()
+            ?? Server::query()->where('game', Game::Evo)->orderBy('id')->first()
             ?? Server::factory()->create(['slug' => 'main']);
 
         $now = CarbonImmutable::now();

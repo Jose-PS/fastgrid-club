@@ -9,6 +9,7 @@ use App\Http\Controllers\Account\EmailController;
 use App\Http\Controllers\Account\IdentityController;
 use App\Http\Controllers\Account\ProfileController;
 use App\Http\Controllers\Account\SessionController;
+use App\Http\Controllers\Admin\AccOverrideController;
 use App\Http\Controllers\Admin\AdminController;
 use App\Http\Controllers\Admin\AlertsController;
 use App\Http\Controllers\Admin\AuditController;
@@ -169,6 +170,7 @@ Route::middleware(['admin', 'auth', 'noindex', 'no-store'])
         Route::get('/override', [ServerOverrideController::class, 'show'])->name('override.show');
         Route::post('/override', [ServerOverrideController::class, 'store'])->middleware('throttle:admin')->name('override.store');
         Route::delete('/override', [ServerOverrideController::class, 'destroy'])->middleware('throttle:admin')->name('override.destroy');
+        Route::post('/override/{server}/acc', [AccOverrideController::class, 'store'])->middleware('throttle:admin')->name('override.acc.store');
         Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule.index');
         Route::post('/schedule', [ScheduleController::class, 'store'])->middleware('throttle:admin')->name('schedule.store');
         Route::get('/redes', [SocialPostsController::class, 'index'])->name('social.index');

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Game;
 use App\Integration\Server\Log\SessionType;
 use App\Models\BestLap;
 use App\Models\RaceResult;
+use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -60,6 +62,7 @@ final class HomeStats
         $combos = BestLap::query()
             ->join('tracks', 'tracks.id', '=', 'best_laps.track_id')
             ->join('cars', 'cars.id', '=', 'best_laps.car_id')
+            ->where('tracks.game', Game::Evo)
             ->groupBy('tracks.id', 'tracks.display', 'cars.id', 'cars.display_name')
             ->get([
                 'tracks.id as track_id',
@@ -99,6 +102,7 @@ final class HomeStats
             ->leftJoin('users', 'users.id', '=', 'drivers.user_id')
             ->join('tracks', 'tracks.id', '=', 'best_laps.track_id')
             ->join('cars', 'cars.id', '=', 'best_laps.car_id')
+            ->where('tracks.game', Game::Evo)
             ->when($selectedTrack !== null, fn ($query) => $query->where('best_laps.track_id', $selectedTrack))
             ->when($selectedCar !== null, fn ($query) => $query->where('best_laps.car_id', $selectedCar))
             ->orderBy('best_laps.lap_ms')
@@ -174,6 +178,7 @@ final class HomeStats
     private function buildLastRaceDay(?int $heatId, int $page): array
     {
         $latest = ServerSession::query()
+            ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
             ->where('type', SessionType::Race)
             ->whereNotNull('cycle_index')
             ->whereNotNull('ended_at')
@@ -187,6 +192,7 @@ final class HomeStats
                 $window = $this->calendar->scheduleWindowAt(CarbonImmutable::instance($latest->started_at));
 
                 $sessions = ServerSession::query()
+                    ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
                     ->where('type', SessionType::Race)
                     ->whereNotNull('cycle_index')
                     ->whereNotNull('ended_at')

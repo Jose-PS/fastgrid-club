@@ -181,6 +181,14 @@ test('races from today, from before the recent window or without a classified wi
     expect(SocialPost::query()->count())->toBe(0);
 });
 
+test('acc races do not create evo daily results posts', function () {
+    $server = Server::factory()->acc()->create();
+
+    socialRace($server, '2026-11-16 17:00:00', Track::factory()->acc()->create());
+
+    expect(app(PrepareSocialPosts::class)->handle(socialNow()))->toBe(0);
+});
+
 test('only race sessions count for the daily results', function () {
     $server = Server::factory()->create();
     $track = Track::factory()->create();

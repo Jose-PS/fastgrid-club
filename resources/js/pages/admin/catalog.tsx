@@ -7,6 +7,10 @@ import {
     sectionTitleClass,
     warningClass,
 } from '@/components/account-styles';
+import { AccCatalog } from '@/components/admin/acc-catalog';
+import type { AccCatalogData } from '@/components/admin/acc-catalog';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import type { LastCatalogSync } from '@/components/admin/server-types';
 import { ProposableSwitch } from '@/components/admin/proposable-switch';
 import { Tabs } from '@/components/ui/tabs';
@@ -64,7 +68,7 @@ const matchesYesNo = (value: boolean, filter: YesNoFilter): boolean =>
 const cellClass = 'px-3 py-2 align-middle';
 const headClass = 'px-3 py-2 text-left text-sm font-semibold text-muted';
 
-export default function AdminCatalog({
+function EvoCatalog({
     tracks,
     cars,
     missingSvgWeeks,
@@ -904,5 +908,37 @@ export default function AdminCatalog({
                 />
             </div>
         </>
+    );
+}
+
+export default function AdminCatalog({
+    serverTabs,
+    acc,
+    ...evo
+}: {
+    serverTabs: ServerTabsData;
+    acc: AccCatalogData | null;
+    tracks: CatalogTrack[];
+    cars: CatalogCar[];
+    missingSvgWeeks: MissingSvgWeek[];
+    canSync: boolean;
+    lastSync: LastCatalogSync | null;
+}) {
+    const t = useT();
+
+    return (
+        <ServerTabs servers={serverTabs}>
+            {acc === null ? (
+                <EvoCatalog {...evo} />
+            ) : (
+                <div className="grid gap-7">
+                    <Head title={t('admin.catalog.title')} />
+                    <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
+                        {t('admin.catalog.title')}
+                    </h1>
+                    <AccCatalog acc={acc} />
+                </div>
+            )}
+        </ServerTabs>
     );
 }

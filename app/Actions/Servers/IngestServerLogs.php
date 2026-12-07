@@ -11,10 +11,11 @@ use App\Actions\Integration\RecordIntegrationSuccess;
 use App\Actions\Stats\RecordBestLaps;
 use App\Actions\Stats\ResultsSource;
 use App\Enums\AlertType;
-use App\Enums\IdentityProvider;
+use App\Enums\Game;
 use App\Enums\IntegrationEventType;
 use App\Enums\TrackMode;
 use App\Integration\Server\Data\LogEvent;
+use App\Integration\Server\Log\Data\LogMetrics;
 use App\Integration\Server\Log\Data\LogProcessingResult;
 use App\Integration\Server\Log\LogProcessor;
 use App\Integration\Server\Log\SessionType;
@@ -22,12 +23,10 @@ use App\Integration\Server\ServerCircuitBreaker;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\Car;
-use App\Models\Driver;
 use App\Models\Lap;
 use App\Models\LogCursor;
 use App\Models\Server;
 use App\Models\ServerSession;
-use App\Models\UserIdentity;
 use App\Models\Week;
 use App\Support\WeekCalendar;
 use Carbon\CarbonImmutable;
@@ -64,6 +63,8 @@ class IngestServerLogs
         private readonly WeekCalendar $calendar,
         private readonly OpenAlert $openAlert,
         private readonly CloseAlert $closeAlert,
+        private readonly RecordDrivers $recordDrivers,
+        private readonly IngestAccResults $accResults,
     ) {}
 
     public static function lastAttemptKey(Server $server): string
@@ -128,7 +129,7 @@ class IngestServerLogs
                 $page = $driver->logEvents($afterId, self::PAGE_SIZE);
 
                 foreach ($page->events as $event) {
-                    if (! $started && $this->isAtOrAfter($event->line, $threshold)) {
+                    if (! $started && $this->isAtOrAfter($server, $event->line, $since, $threshold)) {
                         $started = true;
                     }
 
@@ -143,7 +144,7 @@ class IngestServerLogs
             $before = Lap::query()->where('server_id', $server->id)->count();
 
             DB::transaction(function () use ($server, $selected): void {
-                $this->persist($server, (new LogProcessor)->process($selected));
+                $this->ingestPage($server, $selected, []);
             });
 
             return [
@@ -155,8 +156,12 @@ class IngestServerLogs
         }
     }
 
-    private function isAtOrAfter(string $line, string $threshold): bool
+    private function isAtOrAfter(Server $server, string $line, CarbonImmutable $since, string $threshold): bool
     {
+        if ($server->game === Game::Acc) {
+            return $this->accResults->endedAt($line)?->greaterThanOrEqualTo($since) ?? false;
+        }
+
         return preg_match('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\]/', $line, $matches) === 1 && $matches[1] >= $threshold;
     }
 
@@ -191,18 +196,8 @@ class IngestServerLogs
 
             $lines = array_map(static fn (LogEvent $event): string => $event->line, $page->events);
 
-            $result = DB::transaction(function () use ($server, $cursor, $lines, $state, $newLastId, $now, $gap, &$newState): LogProcessingResult {
-                $processor = new LogProcessor;
-
-                if ($state !== []) {
-                    $processor->importState($state);
-                }
-
-                $result = $processor->process($lines);
-
-                $this->persist($server, $result);
-
-                $newState = $processor->exportState();
+            $metrics = DB::transaction(function () use ($server, $cursor, $lines, $state, $newLastId, $now, $gap, &$newState): LogMetrics {
+                ['metrics' => $metrics, 'state' => $newState] = $this->ingestPage($server, $lines, $state);
 
                 LogCursor::query()->updateOrCreate(['server_id' => $server->id], [
                     'window_hashes' => [],
@@ -212,19 +207,19 @@ class IngestServerLogs
                     'last_gap_at' => $gap ? $now : $cursor?->last_gap_at,
                 ]);
 
-                return $result;
+                return $metrics;
             });
 
             $state = $newState;
             $afterId = $newLastId;
             $pages++;
 
-            $totals['lines'] += $result->metrics->lines;
-            $totals['laps'] += $result->metrics->laps;
-            $totals['laps_discarded'] += $result->metrics->lapsDiscarded;
-            $totals['laps_rejected'] += $result->metrics->lapsRejected;
-            $totals['restarts'] += $result->metrics->restarts;
-            $totals['players'] = $result->metrics->playersCount;
+            $totals['lines'] += $metrics->lines;
+            $totals['laps'] += $metrics->laps;
+            $totals['laps_discarded'] += $metrics->lapsDiscarded;
+            $totals['laps_rejected'] += $metrics->lapsRejected;
+            $totals['restarts'] += $metrics->restarts;
+            $totals['players'] = $metrics->playersCount;
 
             if (count($page->events) < self::PAGE_SIZE) {
                 break;
@@ -261,6 +256,39 @@ class IngestServerLogs
         }
 
         $this->recordSuccess->handle($server, IntegrationEventType::IngestFailed);
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @param  array<string, mixed>  $state
+     * @return array{metrics: LogMetrics, state: array<string, mixed>}
+     */
+    private function ingestPage(Server $server, array $lines, array $state): array
+    {
+        return match ($server->game) {
+            Game::Evo => $this->ingestEvoPage($server, $lines, $state),
+            Game::Acc => ['metrics' => $this->accResults->handle($server, $lines), 'state' => []],
+        };
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @param  array<string, mixed>  $state
+     * @return array{metrics: LogMetrics, state: array<string, mixed>}
+     */
+    private function ingestEvoPage(Server $server, array $lines, array $state): array
+    {
+        $processor = new LogProcessor;
+
+        if ($state !== []) {
+            $processor->importState($state);
+        }
+
+        $result = $processor->process($lines);
+
+        $this->persist($server, $result);
+
+        return ['metrics' => $result->metrics, 'state' => $processor->exportState()];
     }
 
     private function persist(Server $server, LogProcessingResult $result): void
@@ -486,57 +514,7 @@ class IngestServerLogs
             ];
         }
 
-        if ($info === []) {
-            return [];
-        }
-
-        $existing = Driver::query()->whereIn('steam_id', array_map('strval', array_keys($info)))->get()->keyBy('steam_id');
-
-        $missing = array_values(array_diff(array_map('strval', array_keys($info)), $existing->keys()->all()));
-
-        $userIds = $missing === [] ? collect() : UserIdentity::query()
-            ->where('provider', IdentityProvider::Steam)
-            ->whereIn('provider_id', $missing)
-            ->pluck('user_id', 'provider_id');
-
-        $ids = [];
-
-        foreach ($info as $steamId => $data) {
-            $steamId = (string) $steamId;
-            $driver = $existing->get($steamId);
-
-            if ($driver === null) {
-                $driver = Driver::query()->create([
-                    'steam_id' => $steamId,
-                    'last_name' => $data['name'],
-                    'user_id' => $userIds->get($steamId),
-                    'first_seen_at' => $data['first'],
-                    'last_seen_at' => $data['last'],
-                ]);
-            } else {
-                $changes = [];
-
-                if ($data['first'] < $driver->first_seen_at) {
-                    $changes['first_seen_at'] = $data['first'];
-                }
-
-                if ($data['last'] >= $driver->last_seen_at) {
-                    $changes['last_seen_at'] = $data['last'];
-
-                    if ($data['name'] !== null) {
-                        $changes['last_name'] = $data['name'];
-                    }
-                }
-
-                if ($changes !== []) {
-                    $driver->forceFill($changes)->save();
-                }
-            }
-
-            $ids[$steamId] = $driver->id;
-        }
-
-        return $ids;
+        return $this->recordDrivers->handle($info);
     }
 
     private function format(CarbonImmutable $instant): string

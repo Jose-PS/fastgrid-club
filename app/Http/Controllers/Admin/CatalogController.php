@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Actions\Catalog\RunCatalogSync;
 use App\Actions\Catalog\SetProposable;
+use App\Enums\Game;
 use App\Enums\TrackMode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateCatalogProposableRequest;
@@ -15,6 +16,7 @@ use App\Models\Server;
 use App\Models\Track;
 use App\Models\User;
 use App\Support\AdminServerStatus;
+use App\Support\AdminServerTabs;
 use App\Support\TrackSvg;
 use App\Support\Translations;
 use App\Support\WeekCalendar;
@@ -26,11 +28,22 @@ use Inertia\Response;
 
 class CatalogController extends Controller
 {
-    public function index(Translations $translations, TrackSvg $svg, WeekCalendar $calendar, AdminServerStatus $status): Response
+    public function index(Request $request, Translations $translations, TrackSvg $svg, WeekCalendar $calendar, AdminServerStatus $status, AdminServerTabs $tabs): Response
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $acc = $tabs->requestedAcc($request);
+
+        if ($acc !== null) {
+            return Inertia::render('admin/catalog', [
+                'pageTranslations' => $translations->forGroups(['admin']),
+                'serverTabs' => $tabs->props($acc),
+                'acc' => $this->accCatalog($acc, $status),
+            ]);
+        }
+
+        $server = Server::query()->primary()->first();
 
         $tracks = Track::query()
+            ->ofGame(Game::Evo)
             ->where('mode', TrackMode::RaceWeekend)
             ->orderBy('display')
             ->orderBy('id')
@@ -49,11 +62,14 @@ class CatalogController extends Controller
 
         return Inertia::render('admin/catalog', [
             'pageTranslations' => $translations->forGroups(['admin']),
+            'serverTabs' => $tabs->props(null),
+            'acc' => null,
             'tracks' => $tracks->values()->all(),
             'canSync' => $server !== null,
             'lastSync' => $server === null ? null : $status->lastCatalogSync($server),
             'missingSvgWeeks' => $this->missingSvgWeeks($svg, $calendar),
             'cars' => Car::query()
+                ->ofGame(Game::Evo)
                 ->orderBy('display_name')
                 ->orderBy('id')
                 ->get(['id', 'display_name', 'brand', 'classes', 'active', 'proposable', 'is_mod'])
@@ -70,12 +86,12 @@ class CatalogController extends Controller
         ]);
     }
 
-    public function sync(Request $request, RunCatalogSync $runCatalogSync): RedirectResponse
+    public function sync(Request $request, RunCatalogSync $runCatalogSync, AdminServerTabs $tabs): RedirectResponse
     {
         $user = $request->user();
         assert($user instanceof User);
 
-        $server = Server::query()->where('is_active', true)->orderBy('id')->firstOrFail();
+        $server = $tabs->requestedAcc($request) ?? Server::query()->primary()->firstOrFail();
 
         try {
             $runCatalogSync->handle($server, $user);
@@ -113,11 +129,32 @@ class CatalogController extends Controller
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    private function accCatalog(Server $server, AdminServerStatus $status): array
+    {
+        return [
+            'slug' => $server->slug,
+            'last_sync' => $status->lastCatalogSync($server),
+            'tracks' => Track::query()->ofGame(Game::Acc)->orderBy('display')->orderBy('id')->get()
+                ->map(fn (Track $track): array => [
+                    'id' => $track->id,
+                    'token' => $track->token,
+                    'display' => $track->display,
+                    'max_pit_slot' => $track->max_pit_slot,
+                    'is_dlc' => $track->is_dlc,
+                    'active' => $track->active,
+                ])
+                ->all(),
+        ];
+    }
+
+    /**
      * @return array<int, array{when: string, track: string}>
      */
     private function missingSvgWeeks(TrackSvg $svg, WeekCalendar $calendar): array
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
 
         if ($server === null) {
             return [];

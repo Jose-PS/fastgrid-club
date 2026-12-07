@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Servers;
 
+use App\Enums\Game;
 use App\Enums\InitialGrip;
 use App\Enums\RaceDurationType;
 use App\Enums\ServerType;
@@ -121,6 +122,7 @@ class BuildOverridePlan
     private function carRefs(array $carIds): array
     {
         $refs = Car::query()
+            ->ofGame(Game::Evo)
             ->where('active', true)
             ->whereIn('id', $carIds)
             ->pluck('internal_name')

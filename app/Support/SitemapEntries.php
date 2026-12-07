@@ -6,12 +6,14 @@ namespace App\Support;
 
 use App\Actions\Donations\DonationPayload;
 use App\Actions\Proposals\TargetWeek;
+use App\Enums\Game;
 use App\Models\BestLap;
 use App\Models\DonationMethod;
 use App\Models\DonationPeriod;
 use App\Models\Proposal;
 use App\Models\RaceResult;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
 use App\Models\Vote;
 use App\Models\Week;
 use Carbon\CarbonImmutable;
@@ -54,7 +56,9 @@ class SitemapEntries
                 DonationPeriod::query()->max('updated_at'),
                 DonationMethod::query()->max('updated_at'),
                 BestLap::query()->max('achieved_at'),
-                RaceResult::query()->max('created_at'),
+                RaceResult::query()
+                    ->whereHas('session', fn (Builder $query) => $query->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id')))
+                    ->max('created_at'),
             ]),
             'calendar' => $this->latest([
                 $this->activeWeeks()->max('updated_at'),

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Game;
 use Carbon\CarbonInterface;
 use Database\Factories\CarFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * @property int $id
+ * @property Game $game
  * @property string $internal_name
  * @property string $display_name
  * @property string|null $type
@@ -23,12 +25,14 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $brand
  * @property string|null $runtime_name
  * @property array<int, string> $classes
+ * @property string|null $category
+ * @property bool $is_dlc
  * @property bool $is_mod
  * @property bool $active
  * @property bool $proposable
  * @property CarbonInterface|null $synced_at
  */
-#[Fillable(['internal_name', 'display_name', 'type', 'era', 'engine', 'pi', 'brand', 'runtime_name', 'classes', 'is_mod', 'active', 'proposable', 'synced_at'])]
+#[Fillable(['game', 'internal_name', 'display_name', 'type', 'era', 'engine', 'pi', 'brand', 'runtime_name', 'classes', 'category', 'is_dlc', 'is_mod', 'active', 'proposable', 'synced_at'])]
 class Car extends Model
 {
     /** @use HasFactory<CarFactory> */
@@ -55,8 +59,10 @@ class Car extends Model
     protected function casts(): array
     {
         return [
+            'game' => Game::class,
             'pi' => 'decimal:1',
             'classes' => 'array',
+            'is_dlc' => 'boolean',
             'is_mod' => 'boolean',
             'active' => 'boolean',
             'proposable' => 'boolean',
@@ -68,9 +74,19 @@ class Car extends Model
      * @param  Builder<Car>  $query
      */
     #[Scope]
+    protected function ofGame(Builder $query, Game $game): void
+    {
+        $query->where('game', $game);
+    }
+
+    /**
+     * @param  Builder<Car>  $query
+     */
+    #[Scope]
     protected function proposable(Builder $query): void
     {
-        $query->where('active', true)
+        $query->where('game', Game::Evo)
+            ->where('active', true)
             ->where('proposable', true)
             ->where('is_mod', false);
     }

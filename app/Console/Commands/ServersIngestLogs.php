@@ -23,6 +23,7 @@ class ServersIngestLogs extends Command
 
         $servers = Server::query()
             ->where('is_active', true)
+            ->withLogIngest()
             ->when(is_string($slug) && $slug !== '', fn ($query) => $query->where('slug', $slug))
             ->get();
 

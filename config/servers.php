@@ -7,4 +7,8 @@ return [
         'url' => env('SERVER_URL'),
         'token' => env('SERVER_TOKEN'),
     ],
+    'acc' => [
+        'url' => env('SERVER_ACC_URL'),
+        'token' => env('SERVER_ACC_TOKEN'),
+    ],
 ];

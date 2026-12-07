@@ -7,6 +7,7 @@ namespace App\Actions\Servers;
 use App\Actions\Integration\RecordIntegrationFailure;
 use App\Actions\Integration\RecordIntegrationSuccess;
 use App\Enums\ConfigApplicationStatus;
+use App\Enums\Game;
 use App\Enums\IntegrationEventType;
 use App\Enums\RaceDurationType;
 use App\Enums\TrackMode;
@@ -110,7 +111,7 @@ class ApplyServerConfig
             return 'invalid plan: the plan needs at least 1 car';
         }
 
-        $activeCars = Car::query()->whereIn('internal_name', $carRefs)->where('active', true)->count();
+        $activeCars = Car::query()->ofGame(Game::Evo)->whereIn('internal_name', $carRefs)->where('active', true)->count();
 
         if ($activeCars !== count($carRefs)) {
             return 'invalid plan: some cars do not exist or are inactive';

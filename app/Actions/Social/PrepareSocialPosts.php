@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Social;
 
+use App\Enums\Game;
 use App\Enums\SocialPostType;
 use App\Enums\WeekStatus;
 use App\Integration\Server\Log\SessionType;
@@ -13,6 +14,7 @@ use App\Models\Car;
 use App\Models\Driver;
 use App\Models\Lap;
 use App\Models\RaceResult;
+use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\SocialPost;
 use App\Models\Track;
@@ -131,6 +133,7 @@ class PrepareSocialPosts
             ->where('position', 1)
             ->where('classified', true)
             ->whereHas('session', fn ($query) => $query
+                ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
                 ->where('type', SessionType::Race)
                 ->where('started_at', '>=', $since->utc())
                 ->where('started_at', '<', $today->utc()))

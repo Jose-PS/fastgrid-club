@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\Game;
 use App\Models\Car;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -46,5 +47,16 @@ class CarFactory extends Factory
     public function notProposable(): static
     {
         return $this->state(fn (): array => ['proposable' => false]);
+    }
+
+    public function acc(int $model = 0): static
+    {
+        return $this->state(fn (): array => [
+            'game' => Game::Acc,
+            'internal_name' => (string) $model,
+            'classes' => [],
+            'category' => 'GT3',
+            'proposable' => false,
+        ]);
     }
 }

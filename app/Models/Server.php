@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Game;
 use App\Enums\ServerDriverType;
 use Database\Factories\ServerFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -17,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $slug
  * @property string $name
+ * @property Game $game
  * @property ServerDriverType $driver
  * @property string|null $base_url
  * @property string|null $credentials_ref
@@ -29,7 +33,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['slug', 'name', 'driver', 'base_url', 'credentials_ref', 'ingame_prefix', 'max_players', 'planning_paused', 'is_active', 'last_seen_at', 'meta'])]
+#[Fillable(['slug', 'name', 'game', 'driver', 'base_url', 'credentials_ref', 'ingame_prefix', 'max_players', 'planning_paused', 'is_active', 'last_seen_at', 'meta'])]
 class Server extends Model
 {
     /** @use HasFactory<ServerFactory> */
@@ -41,6 +45,7 @@ class Server extends Model
     protected function casts(): array
     {
         return [
+            'game' => Game::class,
             'driver' => ServerDriverType::class,
             'max_players' => 'integer',
             'planning_paused' => 'boolean',
@@ -53,6 +58,42 @@ class Server extends Model
     public function capacityFor(?Track $track): int
     {
         return $track === null ? $this->max_players : min($this->max_players, $track->max_pit_slot);
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
+    protected function primary(Builder $query): void
+    {
+        $query->where('is_active', true)->where('game', Game::Evo)->orderBy('id');
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
+    protected function ofGame(Builder $query, Game $game): void
+    {
+        $query->where('game', $game);
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
+    protected function withWeeklyPlan(Builder $query): void
+    {
+        $query->whereIn('game', Game::valuesWhere(fn (Game $game): bool => $game->hasWeeklyPlan()));
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
+    protected function withLogIngest(Builder $query): void
+    {
+        $query->whereIn('game', Game::valuesWhere(fn (Game $game): bool => $game->ingestsLogs()));
     }
 
     /**

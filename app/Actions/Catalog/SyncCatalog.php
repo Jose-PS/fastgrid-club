@@ -8,6 +8,7 @@ use App\Actions\Alerts\CloseAlert;
 use App\Actions\Audit\RecordAudit;
 use App\Actions\Proposals\ProposalListing;
 use App\Enums\AlertType;
+use App\Enums\Game;
 use App\Enums\TrackMode;
 use App\Integration\Server\Data\Catalog;
 use App\Integration\Server\Data\CatalogCar;
@@ -78,7 +79,7 @@ class SyncCatalog
     private function syncTracks(array $catalogTracks, array $countries, CarbonInterface $syncedAt): array
     {
         $counts = ['created' => 0, 'updated' => 0, 'deactivated' => 0];
-        $existing = Track::query()->get()->keyBy(fn (Track $track): string => "{$track->mode->value}|{$track->token}");
+        $existing = Track::query()->ofGame(Game::Evo)->get()->keyBy(fn (Track $track): string => "{$track->mode?->value}|{$track->token}");
         $seenIds = [];
         $practiceByCircuit = [];
         $unpaired = [];
@@ -105,6 +106,7 @@ class SyncCatalog
             $isNew = $track === null;
 
             $track ??= new Track([
+                'game' => Game::Evo,
                 'mode' => $catalogTrack->mode,
                 'token' => $catalogTrack->trackRef,
                 'proposable' => $catalogTrack->mode === TrackMode::Practice || $pairedTrackId !== null,
@@ -139,6 +141,7 @@ class SyncCatalog
         }
 
         $counts['deactivated'] = Track::query()
+            ->ofGame(Game::Evo)
             ->where('active', true)
             ->whereNotIn('id', $seenIds)
             ->update(['active' => false]);
@@ -153,7 +156,7 @@ class SyncCatalog
     private function syncCars(array $catalogCars, CarbonInterface $syncedAt): array
     {
         $counts = ['created' => 0, 'updated' => 0, 'deactivated' => 0];
-        $existing = Car::query()->get()->keyBy('internal_name');
+        $existing = Car::query()->ofGame(Game::Evo)->get()->keyBy('internal_name');
         $seen = [];
 
         foreach ($catalogCars as $catalogCar) {
@@ -188,6 +191,7 @@ class SyncCatalog
         }
 
         $counts['deactivated'] = Car::query()
+            ->ofGame(Game::Evo)
             ->where('active', true)
             ->whereNotIn('internal_name', $seen)
             ->update(['active' => false]);

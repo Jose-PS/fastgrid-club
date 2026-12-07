@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\Game;
 use App\Enums\TrackMode;
 use Carbon\CarbonInterface;
 use Database\Factories\TrackFactory;
@@ -16,7 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
- * @property TrackMode $mode
+ * @property Game $game
+ * @property TrackMode|null $mode
  * @property string $token
  * @property string $display
  * @property string $track
@@ -29,10 +31,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $paired_track_id
  * @property bool $active
  * @property bool $proposable
+ * @property bool $is_dlc
  * @property CarbonInterface|null $synced_at
  * @property-read Track|null $pairedTrack
  */
-#[Fillable(['mode', 'token', 'display', 'track', 'layout', 'event_name', 'country', 'length_m', 'svg_slug', 'max_pit_slot', 'paired_track_id', 'active', 'proposable', 'synced_at'])]
+#[Fillable(['game', 'mode', 'token', 'display', 'track', 'layout', 'event_name', 'country', 'length_m', 'svg_slug', 'max_pit_slot', 'paired_track_id', 'active', 'proposable', 'is_dlc', 'synced_at'])]
 class Track extends Model
 {
     /** @use HasFactory<TrackFactory> */
@@ -46,11 +49,13 @@ class Track extends Model
     protected function casts(): array
     {
         return [
+            'game' => Game::class,
             'mode' => TrackMode::class,
             'length_m' => 'integer',
             'max_pit_slot' => 'integer',
             'active' => 'boolean',
             'proposable' => 'boolean',
+            'is_dlc' => 'boolean',
             'synced_at' => 'datetime',
         ];
     }
@@ -67,9 +72,19 @@ class Track extends Model
      * @param  Builder<Track>  $query
      */
     #[Scope]
+    protected function ofGame(Builder $query, Game $game): void
+    {
+        $query->where('game', $game);
+    }
+
+    /**
+     * @param  Builder<Track>  $query
+     */
+    #[Scope]
     protected function proposable(Builder $query): void
     {
-        $query->where('mode', TrackMode::RaceWeekend)
+        $query->where('game', Game::Evo)
+            ->where('mode', TrackMode::RaceWeekend)
             ->where('active', true)
             ->where('proposable', true)
             ->whereNotNull('paired_track_id');

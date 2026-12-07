@@ -22,7 +22,7 @@ class CalendarController extends Controller
         $currentStart = $calendar->weekStartFor($now);
         $nextStart = $calendar->nextWeekStart($currentStart);
 
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
 
         $stored = $server === null
             ? collect()

@@ -24,7 +24,7 @@ class ProposalsController extends Controller
 {
     public function index(Translations $translations): Response
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
         $week = $server === null ? null : $server->weeks()->where('status', WeekStatus::Voting)->orderBy('starts_at')->first();
 
         return Inertia::render('admin/proposals', [

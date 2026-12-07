@@ -145,7 +145,7 @@ class StructuredData
      */
     private function trackNames(array $weekStarts): array
     {
-        $server = Server::query()->where('is_active', true)->orderBy('id')->first();
+        $server = Server::query()->primary()->first();
 
         if ($server === null) {
             return [];

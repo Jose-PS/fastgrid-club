@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Actions\Servers\ApplyServerOverride;
+use App\Enums\Game;
 use App\Enums\InitialGrip;
 use App\Enums\RaceDurationType;
 use App\Enums\ServerType;
@@ -47,7 +48,7 @@ class StoreServerOverrideRequest extends FormRequest
             'weather_behaviour' => ['required', Rule::enum(WeatherBehaviour::class)],
             'initial_grip' => ['required', Rule::enum(InitialGrip::class)],
             'car_ids' => ['required', 'array', 'min:1'],
-            'car_ids.*' => ['integer', 'distinct', Rule::exists('cars', 'id')->where('active', true)],
+            'car_ids.*' => ['integer', 'distinct', Rule::exists('cars', 'id')->where('game', Game::Evo->value)->where('active', true)],
             'until' => ['nullable', 'date_format:'.ApplyServerOverride::UNTIL_FORMAT],
             'sessions' => ['required', 'array'],
             'sessions.practice' => ['required', 'array'],
