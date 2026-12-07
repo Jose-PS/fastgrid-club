@@ -1,20 +1,33 @@
-import { Head } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { DonationBlock } from '@/components/donations/donation-block';
 import { DiscordInvite } from '@/components/home/discord-invite';
 import { GameSummary } from '@/components/home/game-summary';
+import { HomeSection } from '@/components/home/home-section';
+import { BestLaps } from '@/components/home/home-stats';
 import type { GameSummaryData } from '@/components/home/game-summary';
 import { useT } from '@/hooks/use-t';
 import type { Donation } from '@/lib/donation';
+import type { BestLaps as BestLapsData } from '@/lib/home-stats';
+import type { GameKey } from '@/types/proposals';
 import { cn } from '@/lib/utils';
 
 export default function Welcome({
     games,
     donation,
+    bestLapsEvo,
+    bestLapsAcc,
 }: {
     games: GameSummaryData[];
     donation: Donation | null;
+    bestLapsEvo?: BestLapsData;
+    bestLapsAcc?: BestLapsData;
 }) {
     const t = useT();
+    const { locale } = usePage<{ locale: string }>().props;
+    const tables: [GameKey, BestLapsData | undefined][] = [
+        ['evo', bestLapsEvo],
+        ['acc', bestLapsAcc],
+    ];
 
     return (
         <>
@@ -54,6 +67,34 @@ export default function Welcome({
                         <GameSummary key={summary.game} summary={summary} />
                     ))}
                 </div>
+
+                <HomeSection
+                    id="times-title"
+                    title={t('lb.homeTitle')}
+                    meta={t('lb.note')}
+                >
+                    <div className="grid gap-10">
+                        {tables.map(([game, data]) =>
+                            data === undefined ? null : (
+                                <div key={game} className="grid gap-4">
+                                    <h3
+                                        id={`${game}-times-title`}
+                                        className="font-display text-xl font-bold tracking-[-0.01em]"
+                                    >
+                                        {t(`game.${game}`)}
+                                    </h3>
+                                    <BestLaps
+                                        data={data}
+                                        titleId={`${game}-times-title`}
+                                        locale={locale}
+                                        queryPrefix={`${game}_lb`}
+                                        only={`bestLaps${game === 'evo' ? 'Evo' : 'Acc'}`}
+                                    />
+                                </div>
+                            ),
+                        )}
+                    </div>
+                </HomeSection>
 
                 <DiscordInvite />
 

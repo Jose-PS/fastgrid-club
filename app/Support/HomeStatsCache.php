@@ -17,11 +17,11 @@ final class HomeStatsCache
 
     private const RESULTS_VERSION = 'stats.results.version';
 
-    public static function bestLapsKey(?int $trackId, ?int $carId, int $page, Game $game = Game::Evo, ?string $category = null): string
+    public static function bestLapsKey(?int $trackId, ?int $carId, int $page, Game $game = Game::Evo, ?string $category = null, int $perPage = HomeStats::PER_PAGE, string $pageName = HomeStats::LAPS_PAGE_NAME): string
     {
         $version = (int) Cache::get(self::BEST_LAPS_VERSION, 0);
 
-        return 'stats.best_laps.v'.$version.'.g'.$game->value.'.t'.($trackId ?? 'all').'.c'.($carId ?? 'all').'.k'.($category ?? 'all').'.p'.$page;
+        return 'stats.best_laps.v'.$version.'.g'.$game->value.'.t'.($trackId ?? 'all').'.c'.($carId ?? 'all').'.k'.($category ?? 'all').'.p'.$page.'.n'.$perPage.'.r'.$pageName;
     }
 
     public static function resultsKey(?int $heatId, int $page, Game $game = Game::Evo): string

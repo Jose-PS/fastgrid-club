@@ -9,10 +9,13 @@ use App\Enums\Game;
 use App\Models\User;
 use App\Models\Week;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Http\Request;
 
 class HomePage
 {
+    public const HOME_BEST_LAPS_PER_PAGE = 15;
+
     public function __construct(
         private readonly HomeStats $homeStats,
         private readonly WeekCalendar $calendar,
@@ -93,6 +96,44 @@ class HomePage
             ],
             'topLaps' => $configured ? $this->topLaps($game, $week, $request->user()) : [],
         ];
+    }
+
+    /**
+     * @param  list<Game>  $games
+     * @return array<string, Closure(): array<string, mixed>>
+     */
+    public function bestLapsTables(array $games, Request $request): array
+    {
+        $viewer = $request->user();
+        $tables = [];
+
+        foreach ($games as $game) {
+            $prefix = self::bestLapsPrefix($game);
+            $pageName = $prefix.'_page';
+
+            $tables[self::bestLapsProp($game)] = fn (): array => $this->homeStats->bestLaps(
+                $this->optionalInteger($request, $prefix.'_track'),
+                $this->optionalInteger($request, $prefix.'_car'),
+                $viewer,
+                max(1, $request->integer($pageName, 1)),
+                $game,
+                $request->string($prefix.'_category')->toString() ?: null,
+                self::HOME_BEST_LAPS_PER_PAGE,
+                $pageName,
+            );
+        }
+
+        return $tables;
+    }
+
+    public static function bestLapsProp(Game $game): string
+    {
+        return 'bestLaps'.ucfirst($game->value);
+    }
+
+    public static function bestLapsPrefix(Game $game): string
+    {
+        return $game->value.'_lb';
     }
 
     /**

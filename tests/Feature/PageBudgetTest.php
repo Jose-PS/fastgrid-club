@@ -51,5 +51,5 @@ test('the home page with a configured week stays within its query budget', funct
 
     $this->get('/')->assertOk();
 
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(12);
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(14);
 });

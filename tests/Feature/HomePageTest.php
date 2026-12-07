@@ -482,3 +482,85 @@ test('a week track without laps shows an empty top instead of the laps of other 
 
     $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('games.0.topLaps', 0));
 });
+
+function seedHomeBoard(Track $track, Car $car, int $count, string $prefix): void
+{
+    for ($i = 0; $i < $count; $i++) {
+        summaryLap($track, $car, $prefix.$i, 90_000 + $i * 100);
+    }
+}
+
+test('the common home page has an independent best times table per game with 15 rows per page', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    Server::factory()->create(['is_active' => true, 'game' => Game::Acc]);
+    seedHomeBoard(summaryTrack('Imola GP', Game::Evo), Car::factory()->create(), 20, 'Evo');
+    seedHomeBoard(summaryTrack('Monza', Game::Acc), Car::factory()->acc(1)->create(['category' => 'GT3']), 40, 'Acc');
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('bestLapsEvo.rows', 15)
+        ->where('bestLapsEvo.pagination.lastPage', 2)
+        ->where('bestLapsEvo.pagination.pageName', 'evo_lb_page')
+        ->has('bestLapsAcc.rows', 15)
+        ->where('bestLapsAcc.pagination.lastPage', 3)
+        ->where('bestLapsAcc.pagination.pageName', 'acc_lb_page')
+        ->where('bestLapsAcc.rows.0.driver', 'Acc0'));
+
+    $this->get(route('es.home', ['acc_lb_page' => 3]))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->where('bestLapsEvo.pagination.currentPage', 1)
+        ->where('bestLapsEvo.rows.0.position', 1)
+        ->where('bestLapsAcc.pagination.currentPage', 3)
+        ->has('bestLapsAcc.rows', 10)
+        ->where('bestLapsAcc.rows.0.position', 31));
+});
+
+test('the best times filters of each game on the common home page only affect that table', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    Server::factory()->create(['is_active' => true, 'game' => Game::Acc]);
+    $imola = summaryTrack('Imola GP', Game::Evo);
+    $monza = summaryTrack('Monza', Game::Evo);
+    $evoCar = Car::factory()->create();
+    summaryLap($imola, $evoCar, 'EvoImola', 90_000);
+    summaryLap($monza, $evoCar, 'EvoMonza', 91_000);
+    $spa = summaryTrack('Spa', Game::Acc);
+    $gt3 = Car::factory()->acc(1)->create(['category' => 'GT3']);
+    $gt4 = Car::factory()->acc(2)->create(['category' => 'GT4']);
+    summaryLap($spa, $gt3, 'AccGt3', 80_000);
+    summaryLap($spa, $gt4, 'AccGt4', 82_000);
+
+    $this->get(route('es.home', ['evo_lb_track' => $imola->id, 'acc_lb_category' => 'GT4']))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('bestLapsEvo.rows', 1)
+        ->where('bestLapsEvo.rows.0.driver', 'EvoImola')
+        ->where('bestLapsEvo.selected.trackId', $imola->id)
+        ->has('bestLapsAcc.rows', 1)
+        ->where('bestLapsAcc.rows.0.driver', 'AccGt4')
+        ->where('bestLapsAcc.selected.category', 'GT4'));
+
+    $this->get(route('es.home', ['lb_track' => $imola->id, 'evo_lb_car' => $evoCar->id]))
+        ->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('bestLapsEvo.rows', 2)
+        ->has('bestLapsAcc.rows', 2));
+});
+
+test('a game without an active server has no best times table on the common home page', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    Server::factory()->create(['is_active' => false, 'game' => Game::Acc]);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('bestLapsEvo')
+        ->missing('bestLapsAcc'));
+});
+
+test('a partial reload of one best times table only returns that prop', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    Server::factory()->create(['is_active' => true, 'game' => Game::Acc]);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->reloadOnly('bestLapsAcc', fn (Assert $reload) => $reload
+            ->has('bestLapsAcc')
+            ->missing('bestLapsEvo')));
+});

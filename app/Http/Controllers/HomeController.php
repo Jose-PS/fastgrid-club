@@ -17,14 +17,19 @@ class HomeController extends Controller
     public function __invoke(Request $request, HomePage $homePage, DonationPayload $donationPayload, Translations $translations): Response
     {
         $donation = $donationPayload->get();
+        $summaries = array_values(array_filter(array_map(
+            fn (Game $game): ?array => $homePage->summary($game, $request),
+            Game::cases(),
+        )));
 
         return Inertia::render('welcome', [
             'pageTranslations' => $translations->forGroups(['hero', 'status', 'week', 'cal', 'lb', 'donate', 'game', 'props.group']),
             'donation' => $donation['visible'] ? $donation : null,
-            'games' => array_values(array_filter(array_map(
-                fn (Game $game): ?array => $homePage->summary($game, $request),
-                Game::cases(),
-            ))),
+            'games' => $summaries,
+            ...$homePage->bestLapsTables(
+                array_map(fn (array $summary): Game => Game::from($summary['game']), $summaries),
+                $request,
+            ),
         ]);
     }
 }

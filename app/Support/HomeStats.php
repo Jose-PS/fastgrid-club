@@ -34,14 +34,14 @@ final class HomeStats
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    public function bestLaps(?int $trackId, ?int $carId, ?User $viewer, int $page = 1, Game $game = Game::Evo, ?string $category = null): array
+    public function bestLaps(?int $trackId, ?int $carId, ?User $viewer, int $page = 1, Game $game = Game::Evo, ?string $category = null, int $perPage = self::PER_PAGE, string $pageName = self::LAPS_PAGE_NAME): array
     {
         $page = max(1, $page);
 
         $payload = Cache::remember(
-            HomeStatsCache::bestLapsKey($trackId, $carId, $page, $game, $category),
+            HomeStatsCache::bestLapsKey($trackId, $carId, $page, $game, $category, $perPage, $pageName),
             HomeStatsCache::BEST_LAPS_TTL,
-            fn (): array => $this->buildBestLaps($trackId, $carId, $page, $game, $category),
+            fn (): array => $this->buildBestLaps($trackId, $carId, $page, $game, $category, $perPage, $pageName),
         );
 
         $payload['rows'] = $this->markViewer($payload['rows'], $viewer);
@@ -57,7 +57,7 @@ final class HomeStats
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    private function buildBestLaps(?int $trackId, ?int $carId, int $page, Game $game, ?string $category): array
+    private function buildBestLaps(?int $trackId, ?int $carId, int $page, Game $game, ?string $category, int $perPage, string $pageName): array
     {
         $byCategory = $game === Game::Acc;
 
@@ -137,10 +137,10 @@ final class HomeStats
             ->orderBy('best_laps.lap_ms')
             ->orderBy('best_laps.achieved_at')
             ->orderBy('best_laps.id')
-            ->forPage($page, self::PER_PAGE)
+            ->forPage($page, $perPage)
             ->get(['best_laps.lap_ms', 'best_laps.achieved_at', 'drivers.last_name', 'drivers.hidden', 'drivers.user_id', 'users.show_in_rankings', 'tracks.display as track_name', 'cars.display_name as car_name']);
 
-        $first = ($page - 1) * self::PER_PAGE + 1;
+        $first = ($page - 1) * $perPage + 1;
         $rows = [];
 
         foreach ($items as $index => $item) {
@@ -165,7 +165,7 @@ final class HomeStats
             'options' => $options,
             'selected' => $selected,
             'rows' => $rows,
-            'pagination' => $this->pagination($total, $page, count($rows), self::LAPS_PAGE_NAME),
+            'pagination' => $this->pagination($total, $page, count($rows), $pageName, $perPage),
         ];
     }
 
@@ -365,15 +365,15 @@ final class HomeStats
     /**
      * @return array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      */
-    private function pagination(int $total, int $page, int $count, string $pageName): array
+    private function pagination(int $total, int $page, int $count, string $pageName, int $perPage = self::PER_PAGE): array
     {
-        $from = $count > 0 ? ($page - 1) * self::PER_PAGE + 1 : null;
+        $from = $count > 0 ? ($page - 1) * $perPage + 1 : null;
 
         return [
             'currentPage' => $page,
-            'lastPage' => max((int) ceil($total / self::PER_PAGE), 1),
+            'lastPage' => max((int) ceil($total / $perPage), 1),
             'total' => $total,
-            'perPage' => self::PER_PAGE,
+            'perPage' => $perPage,
             'from' => $from,
             'to' => $from === null ? null : $from + $count - 1,
             'pageName' => $pageName,

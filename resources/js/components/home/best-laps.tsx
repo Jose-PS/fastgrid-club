@@ -32,10 +32,14 @@ export function BestLaps({
     data,
     titleId,
     locale,
+    queryPrefix = 'lb',
+    only = 'bestLaps',
 }: {
     data: BestLapsData;
     titleId: string;
     locale: string;
+    queryPrefix?: string;
+    only?: string;
 }) {
     const t = useT();
     const { url } = usePage();
@@ -44,16 +48,16 @@ export function BestLaps({
     const showGap = rows.some((row) => row.gapMs !== null);
     const { categories } = options;
     const current = {
-        lb_car: selected.carId ?? null,
-        lb_category: selected.category ?? null,
+        [`${queryPrefix}_car`]: selected.carId ?? null,
+        [`${queryPrefix}_category`]: selected.category ?? null,
     };
 
     const visit = (changes: Record<string, number | string | null>) => {
         router.get(
-            homeStatsUrl(url, { lb_page: null, ...changes }),
+            homeStatsUrl(url, { [`${queryPrefix}_page`]: null, ...changes }),
             {},
             {
-                only: ['bestLaps'],
+                only: [only],
                 preserveScroll: true,
                 preserveState: true,
                 replace: true,
@@ -69,7 +73,7 @@ export function BestLaps({
             <div className="flex flex-wrap items-end gap-4">
                 <div className="grid gap-1.5">
                     <label
-                        htmlFor="lb-track"
+                        htmlFor={`${queryPrefix}-track`}
                         className="text-[13px] font-semibold text-muted"
                     >
                         {t('lb.circuit')}
@@ -77,10 +81,16 @@ export function BestLaps({
                     <Select
                         value={String(selected.trackId ?? ALL_OPTION)}
                         onValueChange={(value) =>
-                            visit({ ...current, lb_track: toValue(value) })
+                            visit({
+                                ...current,
+                                [`${queryPrefix}_track`]: toValue(value),
+                            })
                         }
                     >
-                        <SelectTrigger id="lb-track" className="min-w-56">
+                        <SelectTrigger
+                            id={`${queryPrefix}-track`}
+                            className="min-w-56"
+                        >
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -101,7 +111,7 @@ export function BestLaps({
                 {categories === undefined ? (
                     <div className="grid gap-1.5">
                         <label
-                            htmlFor="lb-car"
+                            htmlFor={`${queryPrefix}-car`}
                             className="text-[13px] font-semibold text-muted"
                         >
                             {t('lb.car')}
@@ -111,11 +121,14 @@ export function BestLaps({
                             onValueChange={(value) =>
                                 visit({
                                     ...current,
-                                    lb_car: toValue(value),
+                                    [`${queryPrefix}_car`]: toValue(value),
                                 })
                             }
                         >
-                            <SelectTrigger id="lb-car" className="min-w-56">
+                            <SelectTrigger
+                                id={`${queryPrefix}-car`}
+                                className="min-w-56"
+                            >
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -136,7 +149,7 @@ export function BestLaps({
                 ) : (
                     <div className="grid gap-1.5">
                         <label
-                            htmlFor="lb-category"
+                            htmlFor={`${queryPrefix}-category`}
                             className="text-[13px] font-semibold text-muted"
                         >
                             {t('lb.category')}
@@ -146,13 +159,13 @@ export function BestLaps({
                             onValueChange={(value) =>
                                 visit({
                                     ...current,
-                                    lb_category:
+                                    [`${queryPrefix}_category`]:
                                         value === ALL_OPTION ? null : value,
                                 })
                             }
                         >
                             <SelectTrigger
-                                id="lb-category"
+                                id={`${queryPrefix}-category`}
                                 className="min-w-56"
                             >
                                 <SelectValue />
@@ -291,11 +304,7 @@ export function BestLaps({
                 </div>
             )}
 
-            <StatsPagination
-                prefix="lb"
-                only="bestLaps"
-                pagination={pagination}
-            />
+            <StatsPagination prefix="lb" only={only} pagination={pagination} />
         </div>
     );
 }

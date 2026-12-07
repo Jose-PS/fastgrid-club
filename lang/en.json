@@ -73,6 +73,7 @@
     "lb.gap": "Gap to 1st",
     "lb.date": "Date",
     "lb.you": "You",
+    "lb.homeTitle": "Best times",
     "lb.note": "Best valid lap of each driver in each car and track.",
     "lb.empty": "No laps yet for this track and car.",
     "lb.hidden": "Hidden driver",
