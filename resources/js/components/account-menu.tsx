@@ -1,10 +1,10 @@
 import { Link, router } from '@inertiajs/react';
 import { LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import admin from '@/actions/App/Http/Controllers/Admin/AdminController';
 import { useT } from '@/hooks/use-t';
 import { cn } from '@/lib/utils';
 import { logout } from '@/routes';
-import { index as admin } from '@/routes/admin';
 import { show } from '@/routes/account';
 import type { User } from '@/types/auth';
 
