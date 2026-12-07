@@ -30,7 +30,7 @@ test('every key uses the same placeholders in both languages', function () {
 });
 
 test('every key belongs to a known group', function () {
-    $groups = ['nav', 'hero', 'status', 'week', 'strip', 'lb', 'res', 'donate', 'props', 'cal', 'admin', 'account', 'login', 'link', 'mail', 'foot', 'ui', 'noscript', 'error', 'meta'];
+    $groups = ['nav', 'hero', 'status', 'week', 'strip', 'lb', 'res', 'donate', 'props', 'cal', 'admin', 'account', 'login', 'link', 'mail', 'foot', 'ui', 'noscript', 'error', 'meta', 'game'];
 
     foreach (array_keys(dictionary('es')) as $key) {
         expect(explode('.', $key)[0])->toBeIn($groups);
