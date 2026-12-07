@@ -31,6 +31,7 @@ use App\Http\Controllers\Auth\LoginLinkController;
 use App\Http\Controllers\Auth\SteamController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\DonateController;
+use App\Http\Controllers\GameHomeController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\IndexNowKeyController;
 use App\Http\Controllers\LocaleController;
@@ -52,6 +53,7 @@ $legacyGamePages = 'calendar|proposals|proposals/new';
 
 $publicPages = function () use ($games): void {
     Route::get('/', HomeController::class)->name('home');
+    Route::get('/{game}', GameHomeController::class)->whereIn('game', $games)->name('game');
     Route::get('/{game}/calendar', CalendarController::class)->whereIn('game', $games)->name('calendar');
     Route::get('/{game}/proposals', ProposalsController::class)->whereIn('game', $games)->name('proposals');
     Route::get('/{game}/proposals/new', ProposalCreateController::class)->whereIn('game', $games)->name('proposals.create');

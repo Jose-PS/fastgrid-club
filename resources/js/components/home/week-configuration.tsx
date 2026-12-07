@@ -5,6 +5,7 @@ export type WeekConfiguration = {
     track: string;
     lengthM: number | null;
     cars: string[];
+    category?: string;
 };
 
 export function WeekConfiguration({
@@ -32,16 +33,26 @@ export function WeekConfiguration({
                         </div>
                         <div>
                             <dt className="mb-1 text-xs font-semibold tracking-[0.07em] text-muted uppercase">
-                                {t('week.cars')}
+                                {configuration.category
+                                    ? t('week.category')
+                                    : t('week.cars')}
                             </dt>
                             <dd className="m-0 flex flex-wrap gap-1.5 font-medium">
-                                {configuration.cars.map((car) => (
-                                    <CarLabel
-                                        key={car}
-                                        name={car}
-                                        className="rounded-sm border border-border-strong px-2 py-0.5 text-sm"
-                                    />
-                                ))}
+                                {configuration.category ? (
+                                    <span className="rounded-sm border border-border-strong px-2 py-0.5 text-sm">
+                                        {t(
+                                            `props.group.${configuration.category}`,
+                                        )}
+                                    </span>
+                                ) : (
+                                    configuration.cars.map((car) => (
+                                        <CarLabel
+                                            key={car}
+                                            name={car}
+                                            className="rounded-sm border border-border-strong px-2 py-0.5 text-sm"
+                                        />
+                                    ))
+                                )}
                             </dd>
                         </div>
                     </dl>

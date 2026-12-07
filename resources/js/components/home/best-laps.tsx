@@ -42,8 +42,13 @@ export function BestLaps({
     const { options, selected, rows, pagination } = data;
     const showTrack = selected.trackId === null;
     const showGap = rows.some((row) => row.gapMs !== null);
+    const { categories } = options;
+    const current = {
+        lb_car: selected.carId ?? null,
+        lb_category: selected.category ?? null,
+    };
 
-    const visit = (changes: Record<string, number | null>) => {
+    const visit = (changes: Record<string, number | string | null>) => {
         router.get(
             homeStatsUrl(url, { lb_page: null, ...changes }),
             {},
@@ -72,10 +77,7 @@ export function BestLaps({
                     <Select
                         value={String(selected.trackId ?? ALL_OPTION)}
                         onValueChange={(value) =>
-                            visit({
-                                lb_track: toValue(value),
-                                lb_car: selected.carId,
-                            })
+                            visit({ ...current, lb_track: toValue(value) })
                         }
                     >
                         <SelectTrigger id="lb-track" className="min-w-56">
@@ -96,37 +98,78 @@ export function BestLaps({
                         </SelectContent>
                     </Select>
                 </div>
-                <div className="grid gap-1.5">
-                    <label
-                        htmlFor="lb-car"
-                        className="text-[13px] font-semibold text-muted"
-                    >
-                        {t('lb.car')}
-                    </label>
-                    <Select
-                        value={String(selected.carId ?? ALL_OPTION)}
-                        onValueChange={(value) =>
-                            visit({
-                                lb_track: selected.trackId,
-                                lb_car: toValue(value),
-                            })
-                        }
-                    >
-                        <SelectTrigger id="lb-car" className="min-w-56">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value={ALL_OPTION}>
-                                {t('lb.all')}
-                            </SelectItem>
-                            {options.cars.map((car) => (
-                                <SelectItem key={car.id} value={String(car.id)}>
-                                    {car.name}
+                {categories === undefined ? (
+                    <div className="grid gap-1.5">
+                        <label
+                            htmlFor="lb-car"
+                            className="text-[13px] font-semibold text-muted"
+                        >
+                            {t('lb.car')}
+                        </label>
+                        <Select
+                            value={String(selected.carId ?? ALL_OPTION)}
+                            onValueChange={(value) =>
+                                visit({
+                                    ...current,
+                                    lb_car: toValue(value),
+                                })
+                            }
+                        >
+                            <SelectTrigger id="lb-car" className="min-w-56">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL_OPTION}>
+                                    {t('lb.all')}
                                 </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+                                {(options.cars ?? []).map((car) => (
+                                    <SelectItem
+                                        key={car.id}
+                                        value={String(car.id)}
+                                    >
+                                        {car.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                ) : (
+                    <div className="grid gap-1.5">
+                        <label
+                            htmlFor="lb-category"
+                            className="text-[13px] font-semibold text-muted"
+                        >
+                            {t('lb.category')}
+                        </label>
+                        <Select
+                            value={selected.category ?? ALL_OPTION}
+                            onValueChange={(value) =>
+                                visit({
+                                    ...current,
+                                    lb_category:
+                                        value === ALL_OPTION ? null : value,
+                                })
+                            }
+                        >
+                            <SelectTrigger
+                                id="lb-category"
+                                className="min-w-56"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={ALL_OPTION}>
+                                    {t('lb.all')}
+                                </SelectItem>
+                                {categories.map((category) => (
+                                    <SelectItem key={category} value={category}>
+                                        {t(`props.group.${category}`)}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                )}
             </div>
 
             {rows.length === 0 ? (

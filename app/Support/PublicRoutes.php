@@ -18,7 +18,7 @@ class PublicRoutes
     /**
      * @var array<int, string>
      */
-    public const array NAMES = ['home', 'calendar', 'proposals', 'proposals.create', 'donate'];
+    public const array NAMES = ['home', 'game', 'calendar', 'proposals', 'proposals.create', 'donate'];
 
     public static function name(string $baseName, ?string $locale = null): string
     {

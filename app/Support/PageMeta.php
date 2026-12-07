@@ -12,6 +12,7 @@ class PageMeta
 {
     private const PAGES = [
         'home' => ['title' => null, 'description' => 'meta.home.description'],
+        'game' => ['title' => 'home.title', 'description' => 'home.description'],
         'calendar' => ['title' => 'calendar.title', 'description' => 'calendar.description'],
         'proposals' => ['title' => 'proposals.title', 'description' => 'proposals.description'],
         'proposals.create' => ['title' => 'proposalsCreate.title', 'description' => 'proposalsCreate.description'],
@@ -24,7 +25,7 @@ class PageMeta
         'en' => 'en_US',
     ];
 
-    private const GAME_PAGES = ['calendar', 'proposals', 'proposals.create'];
+    private const GAME_PAGES = ['game', 'calendar', 'proposals', 'proposals.create'];
 
     /**
      * @return array<int, string>
@@ -39,7 +40,7 @@ class PageMeta
      */
     public static function sitemapGameRoutes(): array
     {
-        return ['calendar', 'proposals'];
+        return ['game', 'calendar', 'proposals'];
     }
 
     public static function isGamePage(string $routeName): bool

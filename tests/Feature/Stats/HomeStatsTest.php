@@ -2,19 +2,25 @@
 
 declare(strict_types=1);
 
+use App\Enums\Game;
+use App\Enums\RaceDurationType;
 use App\Enums\ResultSource;
+use App\Enums\WeatherType;
 use App\Integration\Server\Log\SessionType;
 use App\Models\BestLap;
 use App\Models\Car;
 use App\Models\Driver;
 use App\Models\RaceResult;
+use App\Models\ScheduleVersion;
 use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\Track;
 use App\Models\User;
 use App\Models\Week;
 use App\Support\HomeStats;
+use App\Support\HomeStatsCache;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 function stats(): HomeStats
@@ -268,4 +274,108 @@ test('both queries never read laps and never expose a steam id', function () {
         ->and($queries->count())->toBeLessThanOrEqual(10)
         ->and(json_encode($payload))->not->toContain('76561198123456789')
         ->and(json_encode($payload))->not->toContain('steam');
+});
+
+test('acc best laps filter by track and category, show each lap car and give the gap only when both are chosen', function () {
+    $monza = Track::factory()->acc()->create();
+    $spa = Track::factory()->acc()->create();
+    $gt3 = Car::factory()->acc(1)->create(['display_name' => 'Ferrari 296 GT3']);
+    $gt4 = Car::factory()->acc(2)->create(['display_name' => 'Porsche 718 GT4', 'category' => 'GT4']);
+    seedBoard($monza, $gt3, 3, 100000);
+    seedBoard($monza, $gt4, 2, 95000);
+    seedBoard($spa, $gt3, 1, 90000);
+
+    $all = stats()->bestLaps(null, null, null, game: Game::Acc);
+    $gt3Only = stats()->bestLaps(null, null, null, game: Game::Acc, category: 'GT3');
+    $both = stats()->bestLaps($monza->id, null, null, game: Game::Acc, category: 'GT3');
+    $unknown = stats()->bestLaps(null, null, null, game: Game::Acc, category: 'TCX');
+
+    expect($all['options']['categories'])->toBe(['GT3', 'GT4'])
+        ->and($all['options'])->not->toHaveKey('cars')
+        ->and($all['selected'])->toBe(['trackId' => null, 'category' => null])
+        ->and($all['pagination']['total'])->toBe(6)
+        ->and($gt3Only['pagination']['total'])->toBe(4)
+        ->and(array_unique(array_column($gt3Only['rows'], 'car')))->toBe(['Ferrari 296 GT3'])
+        ->and(array_column($gt3Only['rows'], 'gapMs'))->each->toBeNull()
+        ->and($both['pagination']['total'])->toBe(3)
+        ->and(array_column($both['rows'], 'gapMs'))->toBe([0, 100, 200])
+        ->and($unknown['selected']['category'])->toBeNull()
+        ->and($unknown['pagination']['total'])->toBe(6);
+});
+
+test('each game only sees its own best laps and last race day', function () {
+    $evoTrack = Track::factory()->create();
+    $accTrack = Track::factory()->acc()->create();
+    seedBoard($evoTrack, Car::factory()->create(), 2);
+    seedBoard($accTrack, Car::factory()->acc(1)->create(), 3);
+
+    expect(stats()->bestLaps(null, null, null)['pagination']['total'])->toBe(2)
+        ->and(stats()->bestLaps(null, null, null, game: Game::Acc)['pagination']['total'])->toBe(3);
+});
+
+test('the best laps cache is kept apart per game and category', function () {
+    $evoTrack = Track::factory()->create();
+    $accTrack = Track::factory()->acc()->create();
+    seedBoard($evoTrack, Car::factory()->create(), 2);
+    seedBoard($accTrack, Car::factory()->acc(1)->create(), 3);
+    Cache::flush();
+
+    $evo = HomeStatsCache::bestLapsKey(null, null, 1);
+    $acc = HomeStatsCache::bestLapsKey(null, null, 1, Game::Acc);
+
+    stats()->bestLaps(null, null, null);
+    stats()->bestLaps(null, null, null, game: Game::Acc);
+
+    expect($acc)->not->toBe($evo)
+        ->and($acc)->not->toBe(HomeStatsCache::bestLapsKey(null, null, 1, Game::Acc, 'GT3'))
+        ->and(HomeStatsCache::resultsKey(null, 1, Game::Acc))->not->toBe(HomeStatsCache::resultsKey(null, 1))
+        ->and(Cache::get($evo)['pagination']['total'])->toBe(2)
+        ->and(Cache::get($acc)['pagination']['total'])->toBe(3);
+});
+
+test('the acc last race day is built from its race sessions even though they have no cycle', function () {
+    $server = Server::factory()->acc()->create(['is_active' => true]);
+    $evoServer = Server::factory()->create(['is_active' => true]);
+    $start = CarbonImmutable::parse('2026-11-14 18:00:00', 'Europe/Madrid');
+    $version = ScheduleVersion::query()->create(['server_id' => $server->id, 'effective_from' => '2025-12-31 23:00:00+00']);
+    $version->segments()->create([
+        'weekday' => 6,
+        'starts_at' => '00:00',
+        'start_hour' => 14,
+        'weather' => WeatherType::Clear,
+        'practice_minutes' => 120,
+    ]);
+    $version->segments()->create([
+        'weekday' => 6,
+        'starts_at' => '18:00',
+        'start_hour' => 14,
+        'weather' => WeatherType::Clear,
+        'qualifying_minutes' => 30,
+        'race_duration_type' => RaceDurationType::Time,
+        'race_minutes' => 20,
+    ]);
+
+    $session = ServerSession::factory()->create([
+        'server_id' => $server->id,
+        'type' => SessionType::Race,
+        'started_at' => $start,
+        'ended_at' => $start->addMinutes(20),
+        'cycle_index' => null,
+    ]);
+    RaceResult::factory()->create(['server_session_id' => $session->id, 'position' => 1, 'laps_completed' => 10]);
+    ServerSession::factory()->create([
+        'server_id' => $evoServer->id,
+        'type' => SessionType::Race,
+        'started_at' => $start->addHour(),
+        'ended_at' => $start->addHour()->addMinutes(20),
+        'cycle_index' => 0,
+    ]);
+
+    $acc = stats()->lastRaceDay(null, null, 1, Game::Acc);
+
+    expect($acc['heats'])->toHaveCount(1)
+        ->and($acc['heats'][0])->toMatchArray(['id' => $session->id, 'index' => 0, 'number' => 1])
+        ->and($acc['rows'])->toHaveCount(1)
+        ->and(stats()->lastRaceDay(null, null)['heats'])->toHaveCount(1)
+        ->and(stats()->lastRaceDay(null, null)['heats'][0]['id'])->not->toBe($session->id);
 });

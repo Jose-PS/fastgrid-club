@@ -105,6 +105,8 @@ test('public pages render title, description and canonical per locale', function
         expect($html)->not->toContain('application/ld+json');
     }
 })->with([
+    ['es', 'game', 'meta.evo.home.title', 'meta.evo.home.description'],
+    ['en', 'game', 'meta.evo.home.title', 'meta.evo.home.description'],
     ['es', 'calendar', 'meta.evo.calendar.title', 'meta.evo.calendar.description'],
     ['en', 'calendar', 'meta.evo.calendar.title', 'meta.evo.calendar.description'],
     ['es', 'proposals', 'meta.evo.proposals.title', 'meta.evo.proposals.description'],

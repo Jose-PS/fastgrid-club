@@ -91,16 +91,18 @@ test('game pages answer 404 for an unknown game or a game without active server'
     Server::factory()->acc()->create(['is_active' => false]);
 
     $this->get($path)->assertNotFound();
-})->with(['/gt7/calendar', '/es/gt7/proposals', '/acc/calendar', '/acc/proposals', '/es/acc/proposals/new']);
+})->with(['/gt7/calendar', '/es/gt7/proposals', '/acc', '/es/acc', '/acc/calendar', '/acc/proposals', '/es/acc/proposals/new']);
 
-test('the sitemap lists the calendar and proposals of every game with an active server', function () {
+test('the sitemap lists the home, calendar and proposals of every game with an active server', function () {
     $base = rtrim(config('app.url'), '/');
     Server::factory()->acc()->create(['is_active' => true]);
 
     $xml = simplexml_load_string($this->get('/sitemap.xml')->getContent());
     $locations = array_map('strval', iterator_to_array($xml->xpath('//*[local-name()="url"]/*[local-name()="loc"]'), false));
 
-    expect($locations)->toHaveCount(10)->toContain(
+    expect($locations)->toHaveCount(14)->toContain(
+        "{$base}/acc",
+        "{$base}/es/evo",
         "{$base}/evo/calendar",
         "{$base}/es/evo/proposals",
         "{$base}/acc/calendar",
@@ -186,7 +188,7 @@ test('the sitemap lists both versions with their alternates', function () {
     $xml->registerXPathNamespace('s', 'http://www.sitemaps.org/schemas/sitemap/0.9');
 
     $entries = $xml->xpath('//s:url');
-    expect($entries)->toHaveCount(6);
+    expect($entries)->toHaveCount(8);
 
     $calendar = $xml->xpath("//s:url[s:loc='{$base}/es/evo/calendar']")[0];
     $calendar->registerXPathNamespace('x', 'http://www.w3.org/1999/xhtml');
@@ -206,7 +208,7 @@ test('the sitemap adds donate in both languages only when it is visible', functi
     $xml = simplexml_load_string($this->get('/sitemap.xml')->getContent());
     $locations = array_map('strval', iterator_to_array($xml->xpath('//*[local-name()="url"]/*[local-name()="loc"]'), false));
 
-    expect($locations)->toHaveCount(8)->toContain("{$base}/donate", "{$base}/es/donate");
+    expect($locations)->toHaveCount(10)->toContain("{$base}/donate", "{$base}/es/donate");
 });
 
 test('actions keep the language of the page they come from', function () {

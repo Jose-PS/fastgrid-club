@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Game;
 use Illuminate\Support\Facades\Cache;
 
 final class HomeStatsCache
@@ -16,18 +17,18 @@ final class HomeStatsCache
 
     private const RESULTS_VERSION = 'stats.results.version';
 
-    public static function bestLapsKey(?int $trackId, ?int $carId, int $page): string
+    public static function bestLapsKey(?int $trackId, ?int $carId, int $page, Game $game = Game::Evo, ?string $category = null): string
     {
         $version = (int) Cache::get(self::BEST_LAPS_VERSION, 0);
 
-        return 'stats.best_laps.v'.$version.'.t'.($trackId ?? 'all').'.c'.($carId ?? 'all').'.p'.$page;
+        return 'stats.best_laps.v'.$version.'.g'.$game->value.'.t'.($trackId ?? 'all').'.c'.($carId ?? 'all').'.k'.($category ?? 'all').'.p'.$page;
     }
 
-    public static function resultsKey(?int $heatId, int $page): string
+    public static function resultsKey(?int $heatId, int $page, Game $game = Game::Evo): string
     {
         $version = (int) Cache::get(self::RESULTS_VERSION, 0);
 
-        return 'stats.results.v'.$version.'.h'.($heatId ?? 'latest').'.p'.$page;
+        return 'stats.results.v'.$version.'.g'.$game->value.'.h'.($heatId ?? 'latest').'.p'.$page;
     }
 
     public static function forgetBestLaps(): void

@@ -28,20 +28,20 @@ final class HomeStats
 
     /**
      * @return array{
-     *     options: array{tracks: list<array{id: int, name: string}>, cars: list<array{id: int, name: string}>},
-     *     selected: array{trackId: int|null, carId: int|null},
+     *     options: array{tracks: list<array{id: int, name: string}>, cars?: list<array{id: int, name: string}>, categories?: list<string>},
+     *     selected: array{trackId: int|null, carId?: int|null, category?: string|null},
      *     rows: list<array{position: int, driver: string, hidden: bool, isYou: bool, track: string, car: string, lapMs: int, gapMs: int|null, achievedAt: string}>,
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    public function bestLaps(?int $trackId, ?int $carId, ?User $viewer, int $page = 1): array
+    public function bestLaps(?int $trackId, ?int $carId, ?User $viewer, int $page = 1, Game $game = Game::Evo, ?string $category = null): array
     {
         $page = max(1, $page);
 
         $payload = Cache::remember(
-            HomeStatsCache::bestLapsKey($trackId, $carId, $page),
+            HomeStatsCache::bestLapsKey($trackId, $carId, $page, $game, $category),
             HomeStatsCache::BEST_LAPS_TTL,
-            fn (): array => $this->buildBestLaps($trackId, $carId, $page),
+            fn (): array => $this->buildBestLaps($trackId, $carId, $page, $game, $category),
         );
 
         $payload['rows'] = $this->markViewer($payload['rows'], $viewer);
@@ -51,24 +51,25 @@ final class HomeStats
 
     /**
      * @return array{
-     *     options: array{tracks: list<array{id: int, name: string}>, cars: list<array{id: int, name: string}>},
-     *     selected: array{trackId: int|null, carId: int|null},
+     *     options: array{tracks: list<array{id: int, name: string}>, cars?: list<array{id: int, name: string}>, categories?: list<string>},
+     *     selected: array{trackId: int|null, carId?: int|null, category?: string|null},
      *     rows: list<array{position: int, driver: string, hidden: bool, isYou: bool, userId: int|null, track: string, car: string, lapMs: int, gapMs: int|null, achievedAt: string}>,
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    private function buildBestLaps(?int $trackId, ?int $carId, int $page): array
+    private function buildBestLaps(?int $trackId, ?int $carId, int $page, Game $game, ?string $category): array
     {
+        $byCategory = $game === Game::Acc;
+
         $combos = BestLap::query()
             ->join('tracks', 'tracks.id', '=', 'best_laps.track_id')
             ->join('cars', 'cars.id', '=', 'best_laps.car_id')
-            ->where('tracks.game', Game::Evo)
-            ->groupBy('tracks.id', 'tracks.display', 'cars.id', 'cars.display_name')
+            ->where('tracks.game', $game)
+            ->groupBy(...$byCategory ? ['tracks.id', 'tracks.display', 'cars.category'] : ['tracks.id', 'tracks.display', 'cars.id', 'cars.display_name'])
             ->get([
                 'tracks.id as track_id',
                 'tracks.display as track_name',
-                'cars.id as car_id',
-                'cars.display_name as car_name',
+                ...$byCategory ? ['cars.category as category'] : ['cars.id as car_id', 'cars.display_name as car_name'],
                 DB::raw('min(best_laps.lap_ms) as top'),
                 DB::raw('count(*) as total'),
             ]);
@@ -81,30 +82,58 @@ final class HomeStats
 
         $selectedTrack = $trackId !== null && in_array($trackId, array_column($tracks, 'id'), true) ? $trackId : null;
 
-        $cars = array_values($combos
-            ->when($selectedTrack !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (int) $combo->getAttribute('track_id') === $selectedTrack))
-            ->unique('car_id')
-            ->sortBy(fn ($combo): string => mb_strtolower((string) $combo->getAttribute('car_name')))
-            ->map(fn ($combo): array => ['id' => (int) $combo->getAttribute('car_id'), 'name' => (string) $combo->getAttribute('car_name')])
-            ->all());
+        $inTrack = $combos
+            ->when($selectedTrack !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (int) $combo->getAttribute('track_id') === $selectedTrack));
 
-        $selectedCar = $carId !== null && in_array($carId, array_column($cars, 'id'), true) ? $carId : null;
+        $selectedCar = null;
+        $selectedCategory = null;
 
-        $matching = $combos
-            ->when($selectedTrack !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (int) $combo->getAttribute('track_id') === $selectedTrack))
-            ->when($selectedCar !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (int) $combo->getAttribute('car_id') === $selectedCar));
+        if ($byCategory) {
+            $categories = array_values($inTrack
+                ->pluck('category')
+                ->filter(fn ($value): bool => $value !== null && $value !== '')
+                ->map(fn ($value): string => (string) $value)
+                ->unique()
+                ->sort()
+                ->all());
+
+            $selectedCategory = $category !== null && in_array($category, $categories, true) ? $category : null;
+
+            $matching = $inTrack
+                ->when($selectedCategory !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (string) $combo->getAttribute('category') === $selectedCategory));
+
+            $options = ['tracks' => $tracks, 'categories' => $categories];
+            $selected = ['trackId' => $selectedTrack, 'category' => $selectedCategory];
+            $narrowed = $selectedTrack !== null && $selectedCategory !== null;
+        } else {
+            $cars = array_values($inTrack
+                ->unique('car_id')
+                ->sortBy(fn ($combo): string => mb_strtolower((string) $combo->getAttribute('car_name')))
+                ->map(fn ($combo): array => ['id' => (int) $combo->getAttribute('car_id'), 'name' => (string) $combo->getAttribute('car_name')])
+                ->all());
+
+            $selectedCar = $carId !== null && in_array($carId, array_column($cars, 'id'), true) ? $carId : null;
+
+            $matching = $inTrack
+                ->when($selectedCar !== null, fn ($rows) => $rows->filter(fn ($combo): bool => (int) $combo->getAttribute('car_id') === $selectedCar));
+
+            $options = ['tracks' => $tracks, 'cars' => $cars];
+            $selected = ['trackId' => $selectedTrack, 'carId' => $selectedCar];
+            $narrowed = $selectedTrack !== null && $selectedCar !== null;
+        }
 
         $total = (int) $matching->sum(fn ($combo): int => (int) $combo->getAttribute('total'));
-        $top = $selectedTrack !== null && $selectedCar !== null ? (int) $matching->min(fn ($combo): int => (int) $combo->getAttribute('top')) : null;
+        $top = $narrowed ? (int) $matching->min(fn ($combo): int => (int) $combo->getAttribute('top')) : null;
 
         $items = BestLap::query()
             ->join('drivers', 'drivers.id', '=', 'best_laps.driver_id')
             ->leftJoin('users', 'users.id', '=', 'drivers.user_id')
             ->join('tracks', 'tracks.id', '=', 'best_laps.track_id')
             ->join('cars', 'cars.id', '=', 'best_laps.car_id')
-            ->where('tracks.game', Game::Evo)
+            ->where('tracks.game', $game)
             ->when($selectedTrack !== null, fn ($query) => $query->where('best_laps.track_id', $selectedTrack))
             ->when($selectedCar !== null, fn ($query) => $query->where('best_laps.car_id', $selectedCar))
+            ->when($selectedCategory !== null, fn ($query) => $query->where('cars.category', $selectedCategory))
             ->orderBy('best_laps.lap_ms')
             ->orderBy('best_laps.achieved_at')
             ->orderBy('best_laps.id')
@@ -133,8 +162,8 @@ final class HomeStats
         }
 
         return [
-            'options' => ['tracks' => $tracks, 'cars' => $cars],
-            'selected' => ['trackId' => $selectedTrack, 'carId' => $selectedCar],
+            'options' => $options,
+            'selected' => $selected,
             'rows' => $rows,
             'pagination' => $this->pagination($total, $page, count($rows), self::LAPS_PAGE_NAME),
         ];
@@ -150,14 +179,14 @@ final class HomeStats
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    public function lastRaceDay(?int $heatId, ?User $viewer, int $page = 1): array
+    public function lastRaceDay(?int $heatId, ?User $viewer, int $page = 1, Game $game = Game::Evo): array
     {
         $page = max(1, $page);
 
         $payload = Cache::remember(
-            HomeStatsCache::resultsKey($heatId, $page),
+            HomeStatsCache::resultsKey($heatId, $page, $game),
             HomeStatsCache::RESULTS_TTL,
-            fn (): array => $this->buildLastRaceDay($heatId, $page),
+            fn (): array => $this->buildLastRaceDay($heatId, $page, $game),
         );
 
         $payload['rows'] = $this->markViewer($payload['rows'], $viewer);
@@ -175,12 +204,14 @@ final class HomeStats
      *     pagination: array{currentPage: int, lastPage: int, total: int, perPage: int, from: int|null, to: int|null, pageName: string}
      * }
      */
-    private function buildLastRaceDay(?int $heatId, int $page): array
+    private function buildLastRaceDay(?int $heatId, int $page, Game $game): array
     {
+        $cycled = $game === Game::Evo;
+
         $latest = ServerSession::query()
-            ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
+            ->whereIn('server_id', Server::query()->ofGame($game)->select('id'))
             ->where('type', SessionType::Race)
-            ->whereNotNull('cycle_index')
+            ->when($cycled, fn ($query) => $query->whereNotNull('cycle_index'))
             ->whereNotNull('ended_at')
             ->orderByDesc('started_at')
             ->first(['started_at', 'server_id']);
@@ -192,9 +223,9 @@ final class HomeStats
                 $window = $this->calendar->scheduleWindowAt($latest->server, CarbonImmutable::instance($latest->started_at));
 
                 $sessions = $window === null ? collect() : ServerSession::query()
-                    ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
+                    ->whereIn('server_id', Server::query()->ofGame($game)->select('id'))
                     ->where('type', SessionType::Race)
-                    ->whereNotNull('cycle_index')
+                    ->when($cycled, fn ($query) => $query->whereNotNull('cycle_index'))
                     ->whereNotNull('ended_at')
                     ->where('started_at', '>=', $window->startsAt)
                     ->where('started_at', '<', $window->endsAt)
@@ -208,8 +239,8 @@ final class HomeStats
 
         $heats = [];
 
-        foreach ($sessions as $session) {
-            $index = (int) $session->cycle_index;
+        foreach ($sessions->values() as $position => $session) {
+            $index = $session->cycle_index === null ? $position : (int) $session->cycle_index;
 
             $heats[] = [
                 'id' => (int) $session->id,

@@ -70,6 +70,14 @@ class SitemapEntries
                     ->whereHas('session', fn (Builder $query) => $query->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id')))
                     ->max('created_at'),
             ]),
+            'game' => $server === null ? null : $this->latest([
+                $server->weeks()->max('updated_at'),
+                ScheduleVersion::query()->where('server_id', $server->id)->max('updated_at'),
+                BestLap::query()->join('tracks', 'tracks.id', '=', 'best_laps.track_id')->where('tracks.game', $server->game)->max('best_laps.achieved_at'),
+                RaceResult::query()
+                    ->whereHas('session', fn (Builder $query) => $query->whereIn('server_id', Server::query()->ofGame($server->game)->select('id')))
+                    ->max('created_at'),
+            ]),
             'calendar' => $server === null ? null : $this->latest([
                 $server->weeks()->max('updated_at'),
                 ScheduleVersion::query()->where('server_id', $server->id)->max('updated_at'),

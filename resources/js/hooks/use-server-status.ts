@@ -4,8 +4,13 @@ import { createPoller } from '@/lib/poller';
 import { fetchServerStatus, resolveServerStatus } from '@/lib/server-status';
 import type { ServerStatus } from '@/lib/server-status';
 import { status as statusRoute } from '@/routes/api';
+import { game as gameStatusRoute } from '@/routes/api/status';
+import type { GameKey } from '@/types/proposals';
 
-export function useServerStatus(initial: ServerStatus): {
+export function useServerStatus(
+    initial: ServerStatus,
+    game?: GameKey,
+): {
     status: ServerStatus;
     receivedAtMs: number;
 } {
@@ -32,7 +37,11 @@ export function useServerStatus(initial: ServerStatus): {
         const poller = createPoller({
             run: async () => {
                 try {
-                    const next = await fetchServerStatus(statusRoute().url);
+                    const next = await fetchServerStatus(
+                        game === undefined
+                            ? statusRoute().url
+                            : gameStatusRoute(game).url,
+                    );
                     setState({
                         status: next,
                         receivedAtMs: Date.now(),
@@ -61,7 +70,7 @@ export function useServerStatus(initial: ServerStatus): {
             document.removeEventListener('visibilitychange', wake);
             window.removeEventListener('online', wake);
         };
-    }, []);
+    }, [game]);
 
     return {
         status: resolveServerStatus(state.status, {

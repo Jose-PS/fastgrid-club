@@ -23,6 +23,7 @@ test('the sitemap lists both language versions of the public pages with absolute
 
     expect($locations)->toBe([
         "{$base}/", "{$base}/es",
+        "{$base}/evo", "{$base}/es/evo",
         "{$base}/evo/calendar", "{$base}/es/evo/calendar",
         "{$base}/evo/proposals", "{$base}/es/evo/proposals",
     ]);

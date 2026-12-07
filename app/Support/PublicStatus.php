@@ -9,6 +9,7 @@ use App\Enums\ServerSession as EnumsServerSession;
 use App\Enums\ServerStatus;
 use App\Enums\WeekStatus;
 use App\Integration\Server\Log\SessionType;
+use App\Models\Driver;
 use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\Week;
@@ -64,7 +65,38 @@ final class PublicStatus
             'ingameName' => $server === null ? null : $this->ingameName->for($server, $week?->loadMissing('cars')),
             'serverNow' => $this->calendar->iso($now),
             'fetchedAt' => $snapshot === null ? null : $this->calendar->iso(CarbonImmutable::parse($snapshot['fetched_at'])),
+            ...($server?->game === Game::Acc ? ['drivers' => $status === ServerStatus::Online ? $this->liveDrivers($snapshot['drivers'] ?? []) : []] : []),
         ];
+    }
+
+    /**
+     * @param  list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>  $drivers
+     * @return list<array{name: string, hidden: bool, car: string, number: int|null, laps: int, lastLapMs: int|null, bestLapMs: int|null}>
+     */
+    private function liveDrivers(array $drivers): array
+    {
+        $names = array_column($drivers, 'name');
+
+        $hiddenNames = Driver::query()
+            ->leftJoin('users', 'users.id', '=', 'drivers.user_id')
+            ->whereIn('drivers.last_name', $names)
+            ->where(fn ($query) => $query->where('drivers.hidden', true)->orWhere('users.show_in_rankings', false))
+            ->pluck('drivers.last_name')
+            ->all();
+
+        return array_map(function (array $driver) use ($hiddenNames): array {
+            $hidden = in_array($driver['name'], $hiddenNames, true);
+
+            return [
+                'name' => $hidden ? __('lb.hidden') : $driver['name'],
+                'hidden' => $hidden,
+                'car' => $driver['car'],
+                'number' => $driver['number'],
+                'laps' => $driver['laps'],
+                'lastLapMs' => $driver['last_lap_ms'],
+                'bestLapMs' => $driver['best_lap_ms'],
+            ];
+        }, $drivers);
     }
 
     private function sessionNow(?Server $server, ServerStatus $status, CarbonImmutable $now): ?string

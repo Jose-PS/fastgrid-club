@@ -23,8 +23,16 @@ export type BestLapRow = {
 };
 
 export type BestLaps = {
-    options: { tracks: NamedOption[]; cars: NamedOption[] };
-    selected: { trackId: number | null; carId: number | null };
+    options: {
+        tracks: NamedOption[];
+        cars?: NamedOption[];
+        categories?: string[];
+    };
+    selected: {
+        trackId: number | null;
+        carId?: number | null;
+        category?: string | null;
+    };
     rows: BestLapRow[];
     pagination: StatsPagination;
 };
@@ -66,7 +74,7 @@ export const ALL_OPTION = 'all';
 
 export function homeStatsUrl(
     currentUrl: string,
-    changes: Record<string, number | null>,
+    changes: Record<string, number | string | null>,
 ): string {
     const url = new URL(currentUrl, 'http://localhost');
 

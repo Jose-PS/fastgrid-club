@@ -2,6 +2,16 @@ export type ServerStatusKey = 'online' | 'offline' | 'unavailable';
 
 export type ServerSessionKey = 'practice' | 'qualy' | 'race';
 
+export type LiveDriver = {
+    name: string;
+    hidden: boolean;
+    car: string;
+    number: number | null;
+    laps: number;
+    lastLapMs: number | null;
+    bestLapMs: number | null;
+};
+
 export type ServerStatus = {
     status: ServerStatusKey;
     players: number | null;
@@ -11,6 +21,7 @@ export type ServerStatus = {
     ingameName: string | null;
     serverNow: string;
     fetchedAt: string | null;
+    drivers?: LiveDriver[];
 };
 
 export const STATUS_STALE_MS = 45_000;
