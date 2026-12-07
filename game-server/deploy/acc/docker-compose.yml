@@ -1,0 +1,25 @@
+services:
+  acc-server:
+    container_name: acc-server
+    image: ghcr.io/jose-ps/proton-game-server:${IMAGE_TAG:-latest}
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 90s
+    env_file: .env
+    cpus: 1
+    mem_limit: 512m
+    memswap_limit: 768m
+    volumes:
+      - ./data:/data
+      - ./steam:/root/.local/share/Steam
+    ports:
+      - "9231:9231/tcp"
+      - "9231:9231/udp"
+    networks:
+      - default
+      - games
+
+networks:
+  games:
+    external: true
+    name: games

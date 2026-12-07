@@ -107,6 +107,21 @@ Incidencias:
 
 El contenedor llevaba 44 h arriba sin reinicios.
 
+## Assetto Corsa Competizione (acc-server)
+
+Desde `~/acc-server` en el VPS (proyecto compose propio, ver [instalacion.md](instalacion.md)):
+
+```
+docker compose up -d
+docker compose stop
+docker compose logs -f
+docker stats acc-server
+```
+
+Nunca `docker compose down` en `~/acc-server`: borra el log del contenedor, igual que en EVO (ver «Revisar logs»). Para parar, `docker compose stop`.
+
+Actualizar: con `AUTO_UPDATE=true` se hace al arrancar el contenedor, con la sesión cacheada. Si la sesión caduca, repetir el login manual de `steamcmd` de [instalacion.md](instalacion.md) (app id `1430110`).
+
 ## Pendientes
 
 - Cambiar la contraseña de Steam: quedó visible en la lista de procesos del contenedor porque el script de update la pasa por argumentos.

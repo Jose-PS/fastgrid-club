@@ -41,7 +41,7 @@ Después:
 
 ```
 docker compose exec -T acevo-server chown -R 1001:1001 /data /root/.local/share/Steam
-docker compose down && docker compose up -d
+docker compose up -d --force-recreate acevo-server
 ```
 
 App id del servidor dedicado: `4564210`. Unos 435 MB de descarga y 1.1 GB instalado.
@@ -53,3 +53,34 @@ El panel no se publica en internet. La web lo llama por `http://acevo-server:809
 ## Puertos de juego
 
 9700 TCP+UDP y 8080 TCP (listado/HTTP) van directos a la IP, sin pasar por Cloudflare. firewalld no necesitó cambios (Docker publica los puertos).
+
+## Assetto Corsa Competizione (acc-server)
+
+Proyecto compose aparte en `~/acc-server`, con su propio contenedor y sus límites (1 CPU, 512 MB). No comparte carpeta ni `.env` con EVO. En el VPS no hay clon del repo: los dos ficheros se copian desde `deploy/acc/` de un clon (o de `~/acevo-server` si existe).
+
+```
+mkdir -p ~/acc-server/data ~/acc-server/steam
+cp deploy/acc/docker-compose.yml deploy/acc/.env.example ~/acc-server/
+cp ~/acc-server/.env.example ~/acc-server/.env
+chmod 600 ~/acc-server/.env
+```
+
+Editar `.env` con la cuenta de Steam, `SERVER_ADMIN_PASSWORD` y `API_TOKEN` (mínimo 32 caracteres, distinto del de EVO).
+
+Con `STEAM_PASSWORD` vacío, el arranque y la actualización usan la sesión de steamcmd guardada en `~/acc-server/steam`. Esa sesión se crea una vez, a mano, y el primer login pide el código de Steam Guard de la app. Con el contenedor levantado (`docker compose up -d`):
+
+```
+cd ~/acc-server
+docker compose exec -it acc-server steamcmd
+@sSteamCmdForcePlatformType windows
+force_install_dir /data/server
+login <usuario>
+app_update 1430110 validate
+quit
+docker compose exec -T acc-server chown -R 1001:1001 /data /root/.local/share/Steam
+docker compose restart acc-server
+```
+
+Publica solo `9231` TCP y UDP. La API (8090) no se publica: la web la llamará por `http://acc-server:8090` dentro de la red `games`, con la cabecera `Authorization: Bearer <API_TOKEN>`. No hay Caddy ni subdominio para ACC.
+
+Nunca `docker compose down` en `~/acc-server`: borra el log del contenedor (ver [operacion.md](operacion.md)).
