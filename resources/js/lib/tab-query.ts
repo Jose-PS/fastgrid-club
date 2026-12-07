@@ -37,3 +37,16 @@ export function buildTabUrl(url: string, queryKey: string, id: string): string {
 
     return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
+
+export function buildServerUrl(
+    url: string,
+    slug: string,
+    internalTabKey = 'tab',
+): string {
+    const parsed = new URL(url, 'http://localhost');
+
+    parsed.searchParams.set('server', slug);
+    parsed.searchParams.delete(internalTabKey);
+
+    return `${parsed.pathname}${parsed.search}`;
+}

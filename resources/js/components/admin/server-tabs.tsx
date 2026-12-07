@@ -1,6 +1,8 @@
+import { router } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { Tabs } from '@/components/ui/tabs';
 import { useT } from '@/hooks/use-t';
+import { buildServerUrl } from '@/lib/tab-query';
 
 export type ServerTabItem = {
     slug: string;
@@ -26,11 +28,21 @@ export function ServerTabs({
         return <>{children}</>;
     }
 
+    const select = (slug: string): void =>
+        router.get(
+            buildServerUrl(
+                window.location.pathname + window.location.search,
+                slug,
+            ),
+            {},
+            { preserveScroll: true },
+        );
+
     return (
         <Tabs
             label={t('admin.serverTabs.label')}
-            queryKey="server"
             activeId={servers.selected ?? undefined}
+            onChange={select}
             items={servers.items.map((item) => ({
                 id: item.slug,
                 label: t(`admin.serverTabs.game.${item.game}`),

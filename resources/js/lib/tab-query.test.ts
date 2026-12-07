@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildTabUrl, readTabFromUrl, resolveTabId } from './tab-query';
+import {
+    buildServerUrl,
+    buildTabUrl,
+    readTabFromUrl,
+    resolveTabId,
+} from './tab-query';
 
 describe('resolveTabId', () => {
     const ids = ['a', 'b', 'c'];
@@ -40,5 +45,19 @@ describe('buildTabUrl', () => {
 
     it('replaces an existing value', () => {
         expect(buildTabUrl('/p?tab=a', 'tab', 'b')).toBe('/p?tab=b');
+    });
+});
+
+describe('buildServerUrl', () => {
+    it('sets the server and drops the internal tab', () => {
+        expect(buildServerUrl('/admin/override?tab=cars&x=1#top', 'acc')).toBe(
+            '/admin/override?x=1&server=acc',
+        );
+    });
+
+    it('replaces an existing server parameter', () => {
+        expect(buildServerUrl('/admin/catalog?server=main', 'acc')).toBe(
+            '/admin/catalog?server=acc',
+        );
     });
 });
