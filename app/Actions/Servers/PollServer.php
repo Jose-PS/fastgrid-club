@@ -88,6 +88,7 @@ class PollServer
                 'last_lap_ms' => $driver->lastLapMs,
                 'best_lap_ms' => $driver->bestLapMs,
             ], $live->drivers),
+            $live->session?->value,
         );
 
         $server->forceFill(['last_seen_at' => $now])->save();

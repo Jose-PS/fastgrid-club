@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\AccCarClass;
 use App\Enums\WeekStatus;
 use App\Integration\Server\Log\SessionType;
 use App\Models\Car;
@@ -40,6 +41,35 @@ test('the endpoint answers with the status, the track and the session', function
             'serverNow' => '2026-11-07T18:30:00+01:00',
             'fetchedAt' => '2026-11-07T18:29:57+01:00',
         ]);
+});
+
+test('the acc session comes from the live snapshot while the server is online', function (string $session, string $expected) {
+    $now = CarbonImmutable::parse('2026-11-07 18:30:00', 'Europe/Madrid');
+    $this->travelTo($now);
+    $acc = Server::factory()->acc()->create(['is_active' => true]);
+    Week::factory()->for($acc)->startingAt($now)->status(WeekStatus::Active)->create([
+        'track_id' => Track::factory()->acc()->create()->id,
+        'category' => AccCarClass::Gt3,
+    ]);
+    app(ServerSnapshot::class)->store($acc, true, 3, true, $now->subSeconds(3), null, [], $session);
+
+    $this->getJson('/api/estado/acc')->assertOk()->assertJsonPath('session', $expected);
+})->with([
+    'race' => ['race', 'race'],
+    'qualifying' => ['qualifying', 'qualy'],
+]);
+
+test('the acc session is null while the server is offline even when the snapshot has one', function () {
+    $now = CarbonImmutable::parse('2026-11-07 18:30:00', 'Europe/Madrid');
+    $this->travelTo($now);
+    $acc = Server::factory()->acc()->create(['is_active' => true]);
+    Week::factory()->for($acc)->startingAt($now)->status(WeekStatus::Active)->create([
+        'track_id' => Track::factory()->acc()->create()->id,
+        'category' => AccCarClass::Gt3,
+    ]);
+    app(ServerSnapshot::class)->store($acc, false, 0, true, $now->subSeconds(3), null, [], 'race');
+
+    $this->getJson('/api/estado/acc')->assertOk()->assertJsonPath('session', null);
 });
 
 test('the endpoint is available by name and sends a public cache header', function () {

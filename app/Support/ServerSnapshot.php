@@ -21,7 +21,7 @@ final class ServerSnapshot
     /**
      * @param  list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>  $drivers
      */
-    public function store(Server $server, bool $running, int $players, bool $reachable, CarbonImmutable $fetchedAt, ?string $state = null, array $drivers = []): void
+    public function store(Server $server, bool $running, int $players, bool $reachable, CarbonImmutable $fetchedAt, ?string $state = null, array $drivers = [], ?string $session = null): void
     {
         Cache::put($this->key($server), [
             'running' => $running,
@@ -30,11 +30,12 @@ final class ServerSnapshot
             'reachable' => $reachable,
             'state' => $state,
             'drivers' => $drivers,
+            'session' => $session,
         ], self::TTL_SECONDS);
     }
 
     /**
-     * @return array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>}|null
+     * @return array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>, session: string|null}|null
      */
     public function read(Server $server): ?array
     {
@@ -51,6 +52,7 @@ final class ServerSnapshot
             'reachable' => (bool) $snapshot['reachable'],
             'state' => isset($snapshot['state']) ? (string) $snapshot['state'] : null,
             'drivers' => is_array($snapshot['drivers'] ?? null) ? array_values($snapshot['drivers']) : [],
+            'session' => isset($snapshot['session']) ? (string) $snapshot['session'] : null,
         ];
     }
 
@@ -60,7 +62,7 @@ final class ServerSnapshot
     }
 
     /**
-     * @param  array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>}|null  $snapshot
+     * @param  array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>, session: string|null}|null  $snapshot
      */
     public function statusAt(?array $snapshot, CarbonImmutable $now): ServerStatus
     {
@@ -72,7 +74,7 @@ final class ServerSnapshot
     }
 
     /**
-     * @param  array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>}  $snapshot
+     * @param  array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>, session: string|null}  $snapshot
      */
     private function isStale(array $snapshot, CarbonImmutable $now): bool
     {

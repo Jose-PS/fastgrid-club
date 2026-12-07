@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Actions\Servers\PollServer;
 use App\Enums\AccSessionType;
 use App\Enums\ServerDriverType;
 use App\Integration\Server\AccDriver;
 use App\Integration\Server\Data\AccConfig;
 use App\Integration\Server\Data\AccSession;
+use App\Integration\Server\Log\SessionType;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\Server;
+use App\Support\ServerSnapshot;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -48,6 +51,36 @@ test('the acc driver authenticates with the bearer token and maps status and liv
         ->and($live->drivers[0]->carRef)->toBe('35')
         ->and($live->drivers[0]->number)->toBe(93)
         ->and($live->drivers[0]->bestLapMs)->toBeNull();
+});
+
+test('the acc live maps the session and phase the agent reports', function () {
+    accFake(['GET /api/server/live' => Http::response(['running' => true, 'players' => 3, 'session' => 'qualifying', 'phase' => 'Qualifying 12:30', 'drivers' => []])]);
+
+    $live = accDriver()->live();
+
+    expect($live->session)->toBe(SessionType::Qualifying)
+        ->and($live->phase)->toBe('Qualifying 12:30');
+});
+
+test('the acc live has no session or phase from an agent that does not send them', function (array $payload) {
+    accFake(['GET /api/server/live' => Http::response(['running' => true, 'players' => 0, 'drivers' => []] + $payload)]);
+
+    $live = accDriver()->live();
+
+    expect($live->session)->toBeNull()
+        ->and($live->phase)->toBeNull();
+})->with([
+    'older agent without the fields' => [[]],
+    'unknown session' => [['session' => 'warmup', 'phase' => null]],
+]);
+
+test('a poll stores the acc live session in the snapshot', function () {
+    accFake(['GET /api/server/live' => Http::response(['running' => true, 'players' => 2, 'session' => 'race', 'drivers' => []])]);
+    $server = accServer();
+
+    app(PollServer::class)->handle($server);
+
+    expect(app(ServerSnapshot::class)->read($server)['session'])->toBe('race');
 });
 
 test('the acc driver maps the metadata into its own catalog', function () {

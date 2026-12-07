@@ -65,7 +65,16 @@ abstract class GameAgentDriver
     {
         $data = $this->read('live', '/api/server/live');
 
-        $drivers = array_map(
+        return new LiveSnapshot((bool) ($data['running'] ?? false), (int) ($data['players'] ?? 0), $this->liveDrivers($data));
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return list<LiveDriver>
+     */
+    protected function liveDrivers(array $data): array
+    {
+        return array_map(
             fn (array $driver): LiveDriver => new LiveDriver(
                 (string) ($driver['car'] ?? ''),
                 (string) ($driver['name'] ?? ''),
@@ -76,8 +85,6 @@ abstract class GameAgentDriver
             ),
             array_values(array_filter((array) ($data['drivers'] ?? []), 'is_array')),
         );
-
-        return new LiveSnapshot((bool) ($data['running'] ?? false), (int) ($data['players'] ?? 0), $drivers);
     }
 
     public function logTail(int $lines): LogTail

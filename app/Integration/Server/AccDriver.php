@@ -10,14 +10,29 @@ use App\Integration\Server\Data\Catalog;
 use App\Integration\Server\Data\ConfigPlan;
 use App\Integration\Server\Data\ConfigSnapshot;
 use App\Integration\Server\Data\EditableConfig;
+use App\Integration\Server\Data\LiveSnapshot;
 use App\Integration\Server\Data\OperationResult;
 use App\Integration\Server\Data\ServerSecrets;
+use App\Integration\Server\Log\SessionType;
 
 class AccDriver extends GameAgentDriver implements AccServerDriver, ServerDriver
 {
     protected function label(): string
     {
         return 'acc_agent';
+    }
+
+    public function live(): LiveSnapshot
+    {
+        $data = $this->read('live', '/api/server/live');
+
+        return new LiveSnapshot(
+            (bool) ($data['running'] ?? false),
+            (int) ($data['players'] ?? 0),
+            $this->liveDrivers($data),
+            is_string($data['session'] ?? null) ? SessionType::tryFrom($data['session']) : null,
+            is_string($data['phase'] ?? null) ? $data['phase'] : null,
+        );
     }
 
     public function accCatalog(): AccCatalog

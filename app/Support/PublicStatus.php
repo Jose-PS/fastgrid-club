@@ -61,7 +61,7 @@ final class PublicStatus
             'players' => $status === ServerStatus::Online ? $snapshot['players'] : null,
             'maxPlayers' => $maxPlayers,
             'track' => $configured ? $week->track->display : null,
-            'session' => $configured ? $this->sessionNow($server, $status, $now) : null,
+            'session' => $configured ? $this->sessionNow($server, $status, $now, $snapshot) : null,
             'ingameName' => $server === null ? null : $this->ingameName->for($server, $week?->loadMissing('cars')),
             'serverNow' => $this->calendar->iso($now),
             'fetchedAt' => $snapshot === null ? null : $this->calendar->iso(CarbonImmutable::parse($snapshot['fetched_at'])),
@@ -99,9 +99,18 @@ final class PublicStatus
         }, $drivers);
     }
 
-    private function sessionNow(?Server $server, ServerStatus $status, CarbonImmutable $now): ?string
+    /**
+     * @param  array{running: bool, players: int, fetched_at: string, reachable: bool, state: string|null, drivers: list<array{name: string, car: string, number: int|null, laps: int, last_lap_ms: int|null, best_lap_ms: int|null}>, session: string|null}|null  $snapshot
+     */
+    private function sessionNow(?Server $server, ServerStatus $status, CarbonImmutable $now, ?array $snapshot): ?string
     {
         if ($server !== null && $status === ServerStatus::Online) {
+            $liveSession = $server->game === Game::Acc ? SessionType::tryFrom($snapshot['session'] ?? '') : null;
+
+            if ($liveSession !== null) {
+                return $this->sessionValue($liveSession);
+            }
+
             $open = ServerSession::query()
                 ->where('server_id', $server->id)
                 ->whereNull('ended_at')
@@ -110,11 +119,7 @@ final class PublicStatus
                 ->first();
 
             if ($open !== null) {
-                return match ($open->type) {
-                    SessionType::Practice => EnumsServerSession::Practice->value,
-                    SessionType::Qualifying => EnumsServerSession::Qualifying->value,
-                    SessionType::Race => EnumsServerSession::Race->value,
-                };
+                return $this->sessionValue($open->type);
             }
         }
 
@@ -129,5 +134,14 @@ final class PublicStatus
         }
 
         return $window->isRaceWeekend() ? null : EnumsServerSession::Practice->value;
+    }
+
+    private function sessionValue(SessionType $type): string
+    {
+        return match ($type) {
+            SessionType::Practice => EnumsServerSession::Practice->value,
+            SessionType::Qualifying => EnumsServerSession::Qualifying->value,
+            SessionType::Race => EnumsServerSession::Race->value,
+        };
     }
 }
