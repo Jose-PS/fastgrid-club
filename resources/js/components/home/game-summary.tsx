@@ -67,7 +67,7 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
             aria-labelledby={`${game}-title`}
             className="grid content-start gap-5 rounded-lg border border-border bg-surface p-4.5 md:p-6"
         >
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2
                     id={`${game}-title`}
                     className="font-display text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance"
@@ -84,17 +84,17 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                 >
                     <Icon className="size-4" aria-hidden="true" />
                     {stateLabel}
-                    {status.status === 'online' && status.players !== null ? (
-                        <span className="font-normal text-muted tabular-nums">
-                            · {status.players}{' '}
-                            {status.maxPlayers === null
-                                ? t('status.pilots')
-                                : t('status.pilotsOf', {
-                                      total: status.maxPlayers,
-                                  })}
-                        </span>
-                    ) : null}
                 </span>
+                {status.status === 'online' && status.players !== null ? (
+                    <span className="basis-full text-sm font-normal text-muted tabular-nums">
+                        {status.players}{' '}
+                        {status.maxPlayers === null
+                            ? t('status.pilots')
+                            : t('status.pilotsOf', {
+                                  total: status.maxPlayers,
+                              })}
+                    </span>
+                ) : null}
             </div>
 
             <div className="grid gap-3 rounded-md border border-border bg-bg p-3.5">
