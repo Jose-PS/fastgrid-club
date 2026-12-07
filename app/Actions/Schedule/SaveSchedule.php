@@ -30,18 +30,20 @@ class SaveSchedule
     /**
      * @param  array<int, array{weekday: int, starts_at: string, practice_minutes: int|null, qualifying_minutes: int|null, race_duration_type: string|null, race_minutes: int|null, race_laps: int|null, start_hour: int, weather: string}>  $segments
      */
-    public function handle(User $user, array $segments, string $apply): ScheduleVersion
+    public function handle(User $user, Server $server, array $segments, string $apply): ScheduleVersion
     {
         $effectiveFrom = $apply === self::APPLY_NOW
             ? CarbonImmutable::now('UTC')
             : CarbonImmutable::now((string) config('mvp.timezone'))->addDay()->startOfDay()->setTimezone('UTC');
 
-        $saved = DB::transaction(function () use ($user, $segments, $apply, $effectiveFrom): ScheduleVersion {
+        $saved = DB::transaction(function () use ($user, $server, $segments, $apply, $effectiveFrom): ScheduleVersion {
             $discardedPending = ScheduleVersion::query()
+                ->where('server_id', $server->id)
                 ->where('effective_from', '>', CarbonImmutable::now('UTC'))
                 ->delete();
 
             $version = ScheduleVersion::query()->create([
+                'server_id' => $server->id,
                 'effective_from' => $effectiveFrom,
                 'created_by' => $user->id,
             ]);
@@ -52,6 +54,7 @@ class SaveSchedule
 
             $this->recordAudit->handle($user, 'schedule.saved', $version, null, [
                 'apply' => $apply,
+                'server' => $server->slug,
                 'effective_from' => $effectiveFrom->toIso8601String(),
                 'segments' => count($segments),
                 'discarded_pending' => $discardedPending,
@@ -60,22 +63,19 @@ class SaveSchedule
             return $version;
         });
 
-        $this->weekCalendar->forgetSchedule();
+        $this->weekCalendar->forgetSchedule($server);
 
         return $saved;
     }
 
-    /**
-     * @return array<int, ReconcileResult>
-     */
-    public function reapplyActiveServers(User $user): array
+    public function reapply(User $user, Server $server): ?ReconcileResult
     {
-        return Server::query()
+        $applies = Server::query()
+            ->whereKey($server->id)
             ->where('is_active', true)
             ->withWeeklyPlan()
-            ->orderBy('id')
-            ->get()
-            ->map(fn (Server $server): ReconcileResult => $this->reapplyServerConfig->handle($user, $server))
-            ->all();
+            ->exists();
+
+        return $applies ? $this->reapplyServerConfig->handle($user, $server) : null;
     }
 }

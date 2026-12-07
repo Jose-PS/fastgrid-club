@@ -6,6 +6,7 @@ namespace App\Support;
 
 use App\Models\ScheduleSegment;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -14,19 +15,25 @@ final class WeekCalendar
     private const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
     /**
-     * @var Collection<int, ScheduleVersion>|null
+     * @var array<int, Collection<int, ScheduleVersion>>
      */
-    private ?Collection $loadedVersions = null;
+    private array $loadedVersions = [];
 
     /**
-     * @var array<string, array<int, ScheduleWindow>>
+     * @var array<int, array<string, array<int, ScheduleWindow>>>
      */
     private array $windowsByWeek = [];
 
-    public function forgetSchedule(): void
+    public function forgetSchedule(?Server $server = null): void
     {
-        $this->loadedVersions = null;
-        $this->windowsByWeek = [];
+        if ($server === null) {
+            $this->loadedVersions = [];
+            $this->windowsByWeek = [];
+
+            return;
+        }
+
+        unset($this->loadedVersions[$server->id], $this->windowsByWeek[$server->id]);
     }
 
     public function timezone(): string
@@ -52,33 +59,35 @@ final class WeekCalendar
     /**
      * @return array<int, ScheduleWindow>
      */
-    public function scheduleWindows(CarbonImmutable $weekStart): array
+    public function scheduleWindows(?Server $server, CarbonImmutable $weekStart): array
     {
+        if ($server === null) {
+            return [];
+        }
+
         $localStart = $this->localWeekStart($weekStart);
         $startUtc = $this->utc($localStart);
         $endUtc = $this->utc($localStart->addDays(7)->startOfDay());
         $prefix = $localStart->format('o').'-W'.$localStart->format('W');
         $cacheKey = $startUtc->format('Y-m-d\TH:i:s\Z');
 
-        if (isset($this->windowsByWeek[$cacheKey])) {
-            return $this->windowsByWeek[$cacheKey];
+        if (isset($this->windowsByWeek[$server->id][$cacheKey])) {
+            return $this->windowsByWeek[$server->id][$cacheKey];
         }
 
-        $all = $this->allVersions();
+        $all = $this->allVersions($server);
 
         $active = $all->last(fn (ScheduleVersion $candidate): bool => CarbonImmutable::instance($candidate->effective_from)->lessThanOrEqualTo($startUtc));
-
-        if ($active === null) {
-            throw new \LogicException('There is no schedule version in effect.');
-        }
 
         $later = $all->filter(fn (ScheduleVersion $candidate): bool => CarbonImmutable::instance($candidate->effective_from)->greaterThan($startUtc)
             && CarbonImmutable::instance($candidate->effective_from)->lessThan($endUtc));
 
-        $versions = collect([$active])->merge($later)->values();
+        $versions = ($active === null ? collect() : collect([$active]))->merge($later)->values();
 
         $windows = [];
-        $cursor = $startUtc;
+        $first = $versions->first();
+        $firstStart = $first === null ? $endUtc : CarbonImmutable::instance($first->effective_from)->setTimezone('UTC');
+        $cursor = $firstStart->greaterThan($startUtc) ? $firstStart : $startUtc;
 
         while ($cursor->lessThan($endUtc)) {
             $version = $versions->last(fn (ScheduleVersion $candidate): bool => CarbonImmutable::instance($candidate->effective_from)->lessThanOrEqualTo($cursor));
@@ -123,26 +132,26 @@ final class WeekCalendar
             $cursor = $end;
         }
 
-        return $this->windowsByWeek[$cacheKey] = $windows;
+        return $this->windowsByWeek[$server->id][$cacheKey] = $windows;
     }
 
-    public function scheduleWindowAt(CarbonImmutable $instant): ScheduleWindow
+    public function scheduleWindowAt(?Server $server, CarbonImmutable $instant): ?ScheduleWindow
     {
-        foreach ($this->scheduleWindows($this->weekStartFor($instant)) as $window) {
+        foreach ($this->scheduleWindows($server, $this->weekStartFor($instant)) as $window) {
             if ($instant->greaterThanOrEqualTo($window->startsAt) && $instant->lessThan($window->endsAt)) {
                 return $window;
             }
         }
 
-        throw new \LogicException('The instant does not belong to any schedule window.');
+        return null;
     }
 
-    public function nextRaceWindowStart(CarbonImmutable $now): ?CarbonImmutable
+    public function nextRaceWindowStart(?Server $server, CarbonImmutable $now): ?CarbonImmutable
     {
         $weekStart = $this->weekStartFor($now);
 
         foreach ([$weekStart, $this->nextWeekStart($weekStart)] as $start) {
-            foreach ($this->scheduleWindows($start) as $window) {
+            foreach ($this->scheduleWindows($server, $start) as $window) {
                 if ($window->isRaceWeekend() && $window->startsAt->greaterThan($now)) {
                     return $window->startsAt;
                 }
@@ -155,9 +164,9 @@ final class WeekCalendar
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function scheduleDays(CarbonImmutable $weekStart, CarbonImmutable $now): array
+    public function scheduleDays(?Server $server, CarbonImmutable $weekStart, CarbonImmutable $now): array
     {
-        $windows = $this->scheduleWindows($weekStart);
+        $windows = $this->scheduleWindows($server, $weekStart);
         $localStart = $this->localWeekStart($weekStart);
         $days = [];
 
@@ -256,13 +265,14 @@ final class WeekCalendar
     /**
      * @return Collection<int, ScheduleVersion>
      */
-    private function allVersions(): Collection
+    private function allVersions(Server $server): Collection
     {
-        if ($this->loadedVersions !== null) {
-            return $this->loadedVersions;
+        if (isset($this->loadedVersions[$server->id])) {
+            return $this->loadedVersions[$server->id];
         }
 
         $versions = ScheduleVersion::query()
+            ->where('server_id', $server->id)
             ->with('segments')
             ->orderBy('effective_from')
             ->orderBy('id')
@@ -270,7 +280,7 @@ final class WeekCalendar
             ->toBase();
 
         if ($versions->isNotEmpty()) {
-            $this->loadedVersions = $versions;
+            $this->loadedVersions[$server->id] = $versions;
         }
 
         return $versions;

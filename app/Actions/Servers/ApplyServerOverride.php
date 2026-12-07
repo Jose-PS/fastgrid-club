@@ -113,7 +113,7 @@ class ApplyServerOverride
     {
         return Week::query()
             ->where('server_id', $server->id)
-            ->where('starts_at', $this->calendar->scheduleWindowAt($now)->weekStartsAt)
+            ->where('starts_at', $this->calendar->weekStartFor($now))
             ->first();
     }
 

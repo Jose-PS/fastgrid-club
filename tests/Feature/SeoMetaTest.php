@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Models\DonationMethod;
 use App\Models\ScheduleSegment;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
 use App\Support\PublicRoutes;
 use Carbon\CarbonImmutable;
 
@@ -125,6 +126,7 @@ test('private areas do not render the public seo block', function () {
 });
 
 test('the calendar emits one SportsEvent per upcoming race window', function (string $locale, string $name) {
+    Server::factory()->create();
     $this->travelTo(CarbonImmutable::parse('2026-11-04 12:00:00', 'Europe/Madrid'));
 
     $html = $this->withCookie('locale', $locale)->get(route(PublicRoutes::name('calendar', $locale)))->assertOk()->getContent();

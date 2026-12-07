@@ -28,7 +28,7 @@ export type LastCatalogSync = {
 export type ServerSummary = {
     live: ServerLive;
     block: string;
-    block_key: string;
+    block_key: string | null;
     planning_paused: boolean;
     pending_config: boolean;
     last_apply: LastApply | null;

@@ -24,8 +24,8 @@ class HomeController extends Controller
         $server = $publicStatus->activeServer();
         $week = $publicStatus->currentWeek($server, $now, withCars: true);
         $configured = $publicStatus->isConfigured($week);
-        $nextRaceStart = $calendar->nextRaceWindowStart($now);
-        $raceInProgress = $calendar->scheduleWindowAt($now)->isRaceWeekend();
+        $nextRaceStart = $calendar->nextRaceWindowStart($server, $now);
+        $raceInProgress = $calendar->scheduleWindowAt($server, $now)?->isRaceWeekend() === true;
         $donation = $donationPayload->get();
         $viewer = $request->user();
 
@@ -50,7 +50,7 @@ class HomeController extends Controller
                 'startsAt' => $calendar->iso($weekStart),
                 'endsAt' => $calendar->iso($calendar->nextWeekStart($weekStart)),
                 'zone' => $weekStart->setTimezone($calendar->timezone())->format('T'),
-                'days' => $calendar->scheduleDays($weekStart, $now),
+                'days' => $calendar->scheduleDays($server, $weekStart, $now),
                 'configuration' => $configured ? [
                     'track' => $week->track->display,
                     'lengthM' => $week->track->length_m,

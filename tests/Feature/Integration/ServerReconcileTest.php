@@ -103,18 +103,18 @@ function reconcileMadrid(string $time): CarbonImmutable
 
 function reconcileWindow(string $time): ScheduleWindow
 {
-    return app(WeekCalendar::class)->scheduleWindowAt(reconcileMadrid($time));
+    return app(WeekCalendar::class)->scheduleWindowAt(test()->server, reconcileMadrid($time));
 }
 
 function reconcileVersion(string $effectiveFrom, array $segments): ScheduleVersion
 {
-    $version = ScheduleVersion::factory()->create(['effective_from' => CarbonImmutable::parse($effectiveFrom, 'Europe/Madrid')->setTimezone('UTC')]);
+    $version = ScheduleVersion::factory()->create(['server_id' => test()->server->id, 'effective_from' => CarbonImmutable::parse($effectiveFrom, 'Europe/Madrid')->setTimezone('UTC')]);
 
     foreach ($segments as $segment) {
         ScheduleSegment::factory()->create(array_merge(['schedule_version_id' => $version->id], $segment));
     }
 
-    app(WeekCalendar::class)->forgetSchedule();
+    app(WeekCalendar::class)->forgetSchedule(test()->server);
 
     return $version;
 }
@@ -608,4 +608,13 @@ test('servers:reconcile is scheduled every minute without overlapping', function
     expect($event)->not->toBeNull()
         ->and($event->expression)->toBe('* * * * *')
         ->and($event->withoutOverlapping)->toBeTrue();
+});
+
+test('a server without schedule has nothing to apply and is left as it is', function () {
+    ScheduleVersion::query()->where('server_id', $this->server->id)->delete();
+    app(WeekCalendar::class)->forgetSchedule($this->server);
+
+    expect(reconcileAt($this->server, '2026-11-14 18:30'))->toBe(ReconcileResult::NoConfig)
+        ->and(appliedPlans())->toBe([])
+        ->and(ConfigApplication::query()->count())->toBe(0);
 });

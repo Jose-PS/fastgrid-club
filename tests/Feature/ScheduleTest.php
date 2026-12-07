@@ -5,37 +5,43 @@ declare(strict_types=1);
 use App\Enums\RaceDurationType;
 use App\Models\ScheduleSegment;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
+use App\Support\WeekCalendar;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
-test('the migration seeds the initial version with the current weekly schedule', function () {
-    $version = ScheduleVersion::query()->sole();
+function scheduleServerMigration(): object
+{
+    return require database_path('migrations/2026_12_07_154323_add_server_id_to_schedule_versions_table.php');
+}
 
-    expect($version->effective_from->equalTo(Carbon::parse('2026-01-01 00:00', 'Europe/Madrid')))->toBeTrue()
-        ->and($version->created_by)->toBeNull();
+test('the migration assigns the existing versions to the main server without changing their window keys', function () {
+    $main = Server::factory()->create(['slug' => 'main']);
+    $acc = Server::query()->where('slug', 'acc')->sole();
+    $instant = CarbonImmutable::parse('2026-11-14 18:30', 'Europe/Madrid');
+    $keyBefore = (new WeekCalendar)->scheduleWindowAt($main, $instant)?->key;
+    $versionIds = ScheduleVersion::query()->orderBy('id')->pluck('id')->all();
 
-    $segments = $version->segments;
+    $migration = scheduleServerMigration();
+    $migration->down();
+    $migration->up();
 
-    expect($segments)->toHaveCount(8);
+    expect(ScheduleVersion::query()->orderBy('id')->pluck('id')->all())->toBe($versionIds)
+        ->and(ScheduleVersion::query()->pluck('server_id')->unique()->values()->all())->toBe([$main->id])
+        ->and($keyBefore)->toStartWith('2026-W46:v')
+        ->and((new WeekCalendar)->scheduleWindowAt($main, $instant)?->key)->toBe($keyBefore)
+        ->and((new WeekCalendar)->scheduleWindows($acc, $instant))->toBe([]);
+});
 
-    foreach (range(1, 7) as $weekday) {
-        $midnight = $segments->first(fn (ScheduleSegment $s) => $s->weekday === $weekday && str_starts_with($s->starts_at, '00:00'));
+test('without a main server the migration drops the versions it cannot assign', function () {
+    Server::factory()->create(['slug' => 'evo-2']);
 
-        expect($midnight)->not->toBeNull()
-            ->and($midnight->practice_minutes)->toBe(120)
-            ->and($midnight->qualifying_minutes)->toBeNull()
-            ->and($midnight->race_duration_type)->toBeNull()
-            ->and($midnight->race_minutes)->toBeNull()
-            ->and($midnight->race_laps)->toBeNull();
-    }
+    $migration = scheduleServerMigration();
+    $migration->down();
+    $migration->up();
 
-    $evening = $segments->sole(fn (ScheduleSegment $s) => str_starts_with($s->starts_at, '18:00'));
-
-    expect($evening->weekday)->toBe(6)
-        ->and($evening->practice_minutes)->toBeNull()
-        ->and($evening->qualifying_minutes)->toBe(30)
-        ->and($evening->race_duration_type)->toBe(RaceDurationType::Time)
-        ->and($evening->race_minutes)->toBe(20)
-        ->and($evening->race_laps)->toBeNull();
+    expect(ScheduleVersion::query()->count())->toBe(0)
+        ->and(ScheduleSegment::query()->count())->toBe(0);
 });
 
 test('segments are ordered by weekday and start time', function () {
@@ -50,28 +56,32 @@ test('segments are ordered by weekday and start time', function () {
 });
 
 test('activeAt returns the initial version before any later version', function () {
-    $initial = ScheduleVersion::query()->sole();
+    $server = Server::factory()->create();
+    $initial = ScheduleVersion::query()->where('server_id', $server->id)->sole();
 
-    expect(ScheduleVersion::activeAt(Carbon::parse('2026-06-01 12:00', 'Europe/Madrid'))?->id)->toBe($initial->id)
-        ->and(ScheduleVersion::activeAt(Carbon::parse('2025-01-01', 'Europe/Madrid')))->toBeNull();
+    expect(ScheduleVersion::activeAt($server, Carbon::parse('2026-06-01 12:00', 'Europe/Madrid'))?->id)->toBe($initial->id)
+        ->and(ScheduleVersion::activeAt($server, Carbon::parse('2025-01-01', 'Europe/Madrid')))->toBeNull();
 });
 
-test('activeAt ignores future versions until their date and picks the latest one after', function () {
-    $initial = ScheduleVersion::query()->sole();
-    $future = ScheduleVersion::factory()->create(['effective_from' => Carbon::parse('2027-03-01 00:00', 'Europe/Madrid')]);
-    $later = ScheduleVersion::factory()->create(['effective_from' => Carbon::parse('2027-06-01 00:00', 'Europe/Madrid')]);
+test('activeAt ignores future versions and versions of other servers', function () {
+    $server = Server::factory()->create();
+    $initial = ScheduleVersion::query()->where('server_id', $server->id)->sole();
+    $future = ScheduleVersion::factory()->create(['server_id' => $server->id, 'effective_from' => Carbon::parse('2027-03-01 00:00', 'Europe/Madrid')]);
+    $later = ScheduleVersion::factory()->create(['server_id' => $server->id, 'effective_from' => Carbon::parse('2027-06-01 00:00', 'Europe/Madrid')]);
+    ScheduleVersion::factory()->create(['effective_from' => Carbon::parse('2027-04-01 00:00', 'Europe/Madrid')]);
 
-    expect(ScheduleVersion::activeAt(Carbon::parse('2027-02-28 23:59', 'Europe/Madrid'))->id)->toBe($initial->id)
-        ->and(ScheduleVersion::activeAt(Carbon::parse('2027-03-01 00:00', 'Europe/Madrid'))->id)->toBe($future->id)
-        ->and(ScheduleVersion::activeAt(Carbon::parse('2027-06-01 00:00', 'Europe/Madrid'))->id)->toBe($later->id);
+    expect(ScheduleVersion::activeAt($server, Carbon::parse('2027-02-28 23:59', 'Europe/Madrid'))->id)->toBe($initial->id)
+        ->and(ScheduleVersion::activeAt($server, Carbon::parse('2027-04-02 00:00', 'Europe/Madrid'))->id)->toBe($future->id)
+        ->and(ScheduleVersion::activeAt($server, Carbon::parse('2027-06-01 00:00', 'Europe/Madrid'))->id)->toBe($later->id);
 });
 
 test('activeAt breaks ties on the same effective date with the higher id', function () {
+    $server = Server::factory()->create();
     $date = Carbon::parse('2027-03-01 00:00', 'Europe/Madrid');
-    ScheduleVersion::factory()->create(['effective_from' => $date]);
-    $second = ScheduleVersion::factory()->create(['effective_from' => $date]);
+    ScheduleVersion::factory()->create(['server_id' => $server->id, 'effective_from' => $date]);
+    $second = ScheduleVersion::factory()->create(['server_id' => $server->id, 'effective_from' => $date]);
 
-    expect(ScheduleVersion::activeAt($date->copy()->addDay())->id)->toBe($second->id);
+    expect(ScheduleVersion::activeAt($server, $date->copy()->addDay())->id)->toBe($second->id);
 });
 
 test('the race duration type is cast to the enum', function () {

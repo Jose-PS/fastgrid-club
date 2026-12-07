@@ -480,8 +480,12 @@ class IngestServerLogs
         }
 
         try {
-            $window = $this->calendar->scheduleWindowAt($startedAt);
+            $window = $this->calendar->scheduleWindowAt($server, $startedAt);
         } catch (LogicException) {
+            return null;
+        }
+
+        if ($window === null) {
             return null;
         }
 

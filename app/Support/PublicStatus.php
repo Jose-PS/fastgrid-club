@@ -86,8 +86,12 @@ final class PublicStatus
         }
 
         try {
-            $window = $this->calendar->scheduleWindowAt($now);
+            $window = $this->calendar->scheduleWindowAt($server, $now);
         } catch (LogicException) {
+            return null;
+        }
+
+        if ($window === null) {
             return null;
         }
 

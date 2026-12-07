@@ -17,6 +17,7 @@ beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-11 12:00:00', 'Europe/Madrid'));
     $this->admin = User::factory()->admin()->create();
     $this->active = Server::factory()->create(['is_active' => true]);
+    $this->acc = Server::query()->where('slug', 'acc')->sole();
 });
 
 function segmentPayload(array $overrides = []): array
@@ -34,9 +35,9 @@ function segmentPayload(array $overrides = []): array
     ], $overrides);
 }
 
-function schedulePayload(array $segments = [], string $apply = 'tomorrow'): array
+function schedulePayload(array $segments = [], string $apply = 'tomorrow', ?string $server = null): array
 {
-    return ['apply' => $apply, 'segments' => $segments === [] ? [segmentPayload()] : $segments];
+    return ['apply' => $apply, 'segments' => $segments === [] ? [segmentPayload()] : $segments] + ($server === null ? [] : ['server' => $server]);
 }
 
 test('guests and non admins get not found and admins can open the page', function () {
@@ -66,7 +67,7 @@ test('the page shows the version in force with its segments', function () {
 });
 
 test('the page shows the pending future version instead of the current one', function () {
-    $future = ScheduleVersion::factory()->create(['effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->utc()]);
+    $future = ScheduleVersion::factory()->create(['server_id' => $this->active->id, 'effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->utc()]);
     ScheduleSegment::factory()->create(['schedule_version_id' => $future->id, 'weekday' => 3, 'starts_at' => '10:30', 'practice_minutes' => null, 'race_duration_type' => 'laps', 'race_laps' => 12]);
 
     $this->actingAs($this->admin)
@@ -95,8 +96,9 @@ test('applying from tomorrow creates a version at tomorrow midnight in Madrid an
         ->and(AuditLog::query()->where('action', 'schedule.saved')->sole()->actor_id)->toBe($this->admin->id);
 });
 
-test('applying now creates a version at the current instant and reapplies only active servers', function () {
+test('applying now creates a version at the current instant and reapplies only the saved server', function () {
     $inactive = Server::factory()->create(['is_active' => false]);
+    Server::factory()->create(['is_active' => true]);
 
     $this->mock(ReapplyServerConfig::class)
         ->shouldReceive('handle')
@@ -183,6 +185,7 @@ test('applying now discards the pending future version with its segments and the
     $this->mock(ReapplyServerConfig::class)->shouldReceive('handle')->andReturn(ReconcileResult::Applied);
 
     $pending = ScheduleVersion::factory()->create([
+        'server_id' => $this->active->id,
         'effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->setTimezone('UTC'),
     ]);
     ScheduleSegment::factory()->create(['schedule_version_id' => $pending->id, 'weekday' => 3, 'starts_at' => '10:30', 'practice_minutes' => 60]);
@@ -191,7 +194,7 @@ test('applying now discards the pending future version with its segments and the
         ->post(route('admin.schedule.store'), schedulePayload(apply: 'now'))
         ->assertSessionHasNoErrors();
 
-    $current = ScheduleVersion::activeAt(CarbonImmutable::now('UTC'));
+    $current = ScheduleVersion::activeAt($this->active, CarbonImmutable::now('UTC'));
 
     expect(ScheduleVersion::query()->whereKey($pending->id)->exists())->toBeFalse()
         ->and(ScheduleSegment::query()->where('schedule_version_id', $pending->id)->exists())->toBeFalse()
@@ -226,6 +229,7 @@ test('past and seeded versions are never discarded when a new schedule is saved'
 
     $seededId = ScheduleVersion::query()->min('id');
     $past = ScheduleVersion::factory()->create([
+        'server_id' => $this->active->id,
         'effective_from' => CarbonImmutable::parse('2026-11-10 00:00:00', 'Europe/Madrid')->setTimezone('UTC'),
     ]);
     ScheduleSegment::factory()->create(['schedule_version_id' => $past->id, 'weekday' => 2, 'starts_at' => '00:00', 'practice_minutes' => 90]);
@@ -241,7 +245,7 @@ test('past and seeded versions are never discarded when a new schedule is saved'
 
 test('after applying now the shared calendar sees the new version when the servers are reapplied', function () {
     $calendar = app(WeekCalendar::class);
-    $before = $calendar->scheduleWindowAt(CarbonImmutable::now('UTC'));
+    $before = $calendar->scheduleWindowAt($this->active, CarbonImmutable::now('UTC'));
 
     $seenVersionId = null;
 
@@ -249,7 +253,7 @@ test('after applying now the shared calendar sees the new version when the serve
         ->shouldReceive('handle')
         ->once()
         ->andReturnUsing(function () use (&$seenVersionId): ReconcileResult {
-            $seenVersionId = app(WeekCalendar::class)->scheduleWindowAt(CarbonImmutable::now('UTC'))->versionId;
+            $seenVersionId = app(WeekCalendar::class)->scheduleWindowAt($this->active, CarbonImmutable::now('UTC'))->versionId;
 
             return ReconcileResult::Applied;
         });
@@ -262,5 +266,66 @@ test('after applying now the shared calendar sees the new version when the serve
 
     expect($newVersion->id)->not->toBe($before->versionId)
         ->and($seenVersionId)->toBe($newVersion->id)
-        ->and($calendar->scheduleWindowAt(CarbonImmutable::now('UTC'))->key)->toContain(":v{$newVersion->id}:");
+        ->and($calendar->scheduleWindowAt($this->active, CarbonImmutable::now('UTC'))->key)->toContain(":v{$newVersion->id}:");
+});
+
+test('the acc tab starts without schedule and only allows timed races', function () {
+    $this->actingAs($this->admin)
+        ->get(route('admin.schedule.index', ['server' => 'acc']))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('serverTabs.selected', 'acc')
+            ->where('server', ['slug' => 'acc', 'game' => 'acc'])
+            ->where('schedule', null));
+
+    $laps = schedulePayload([segmentPayload(['practice_minutes' => null, 'race_duration_type' => 'laps', 'race_laps' => 10])], server: 'acc');
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.schedule.store'), $laps)
+        ->assertSessionHasErrors('segments.0.race_duration_type');
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.schedule.store'), ['server' => 'evo-missing'] + schedulePayload())
+        ->assertSessionHasErrors('server');
+
+    expect(ScheduleVersion::query()->where('server_id', $this->acc->id)->exists())->toBeFalse();
+});
+
+test('saving the acc schedule leaves the evo one untouched and does not reapply any server', function () {
+    $this->mock(ReapplyServerConfig::class)->shouldNotReceive('handle');
+    $evoPending = ScheduleVersion::factory()->create([
+        'server_id' => $this->active->id,
+        'effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->setTimezone('UTC'),
+    ]);
+    ScheduleSegment::factory()->create(['schedule_version_id' => $evoPending->id, 'weekday' => 4, 'starts_at' => '00:00', 'practice_minutes' => 60]);
+    $evoKey = app(WeekCalendar::class)->scheduleWindowAt($this->active, CarbonImmutable::now('UTC'))->key;
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.schedule.store'), schedulePayload([segmentPayload(['practice_minutes' => 30, 'race_duration_type' => 'time', 'race_minutes' => 25])], 'now', 'acc'))
+        ->assertRedirect(route('admin.schedule.index', ['server' => 'acc']));
+
+    $accWindow = app(WeekCalendar::class)->scheduleWindowAt($this->acc, CarbonImmutable::now('UTC'));
+
+    expect(ScheduleVersion::query()->whereKey($evoPending->id)->exists())->toBeTrue()
+        ->and(app(WeekCalendar::class)->scheduleWindowAt($this->active, CarbonImmutable::now('UTC'))->key)->toBe($evoKey)
+        ->and($accWindow?->raceMinutes)->toBe(25)
+        ->and($accWindow?->versionId)->toBe(ScheduleVersion::query()->where('server_id', $this->acc->id)->sole()->id);
+});
+
+test('saving the evo schedule discards only its own pending version', function () {
+    $accPending = ScheduleVersion::factory()->create([
+        'server_id' => $this->acc->id,
+        'effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->setTimezone('UTC'),
+    ]);
+    $evoPending = ScheduleVersion::factory()->create([
+        'server_id' => $this->active->id,
+        'effective_from' => CarbonImmutable::parse('2026-11-12 00:00:00', 'Europe/Madrid')->setTimezone('UTC'),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.schedule.store'), schedulePayload())
+        ->assertSessionHasNoErrors();
+
+    expect(ScheduleVersion::query()->whereKey($evoPending->id)->exists())->toBeFalse()
+        ->and(ScheduleVersion::query()->whereKey($accPending->id)->exists())->toBeTrue()
+        ->and(ScheduleVersion::query()->where('server_id', $this->active->id)->orderByDesc('id')->first()->created_by)->toBe($this->admin->id);
 });

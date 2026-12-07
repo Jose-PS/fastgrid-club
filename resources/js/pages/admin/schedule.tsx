@@ -7,6 +7,8 @@ import {
     sectionClass,
     sectionTitleClass,
 } from '@/components/account-styles';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -67,6 +69,11 @@ type Schedule = {
     pending: boolean;
     effective_from: string;
     segments: ScheduleSegment[];
+};
+
+type ScheduleServer = {
+    slug: string;
+    game: 'evo' | 'acc';
 };
 
 type SegmentRow = {
@@ -186,12 +193,15 @@ const toPayload = (row: SegmentRow) => ({
 
 const checkboxClass = 'size-5 accent-primary';
 
-export default function AdminSchedule({
+function ScheduleEditor({
     schedule,
+    server,
 }: {
     schedule: Schedule | null;
+    server: ScheduleServer | null;
 }) {
     const t = useT();
+    const timedRacesOnly = server?.game === 'acc';
     const form = useForm<ScheduleForm>({
         apply: 'tomorrow',
         segments: sortRows((schedule?.segments ?? []).map(toRow)),
@@ -305,6 +315,7 @@ export default function AdminSchedule({
         form.clearErrors();
         form.transform((data) => ({
             apply,
+            server: server?.slug,
             segments: data.segments.map(toPayload),
         }));
         const submitted = snapshotOf(rows);
@@ -504,37 +515,45 @@ export default function AdminSchedule({
                                         />
                                         {t('admin.schedule.race')}
                                     </label>
-                                    <div className="flex gap-2">
-                                        <Select
-                                            value={row.race_duration_type}
-                                            disabled={!row.race}
-                                            onValueChange={(value) =>
-                                                patchRow(row.key, {
-                                                    race_duration_type:
-                                                        value as RaceType,
-                                                })
-                                            }
-                                        >
-                                            <SelectTrigger
-                                                aria-label={t(
-                                                    'admin.schedule.race',
+                                    <div className="flex items-center gap-2">
+                                        {timedRacesOnly ? (
+                                            <span className="shrink-0 text-sm text-muted">
+                                                {t(
+                                                    'admin.schedule.raceMinutes',
                                                 )}
+                                            </span>
+                                        ) : (
+                                            <Select
+                                                value={row.race_duration_type}
+                                                disabled={!row.race}
+                                                onValueChange={(value) =>
+                                                    patchRow(row.key, {
+                                                        race_duration_type:
+                                                            value as RaceType,
+                                                    })
+                                                }
                                             >
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="time">
-                                                    {t(
-                                                        'admin.schedule.raceMinutes',
+                                                <SelectTrigger
+                                                    aria-label={t(
+                                                        'admin.schedule.race',
                                                     )}
-                                                </SelectItem>
-                                                <SelectItem value="laps">
-                                                    {t(
-                                                        'admin.schedule.raceLaps',
-                                                    )}
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
+                                                >
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="time">
+                                                        {t(
+                                                            'admin.schedule.raceMinutes',
+                                                        )}
+                                                    </SelectItem>
+                                                    <SelectItem value="laps">
+                                                        {t(
+                                                            'admin.schedule.raceLaps',
+                                                        )}
+                                                    </SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        )}
                                         <Input
                                             type="number"
                                             inputMode="numeric"
@@ -754,9 +773,9 @@ export default function AdminSchedule({
                             </Button>
                         </div>
                     </div>
-                    {errors.segments || errors.apply ? (
+                    {errors.segments || errors.apply || errors.server ? (
                         <p role="alert" className={fieldErrorClass}>
-                            {errors.segments ?? errors.apply}
+                            {errors.segments ?? errors.apply ?? errors.server}
                         </p>
                     ) : null}
                 </div>
@@ -767,6 +786,19 @@ export default function AdminSchedule({
                     <p className="mt-1 max-w-[60ch] text-sm text-muted">
                         {t('admin.schedule.help')}
                     </p>
+                    {timedRacesOnly ? (
+                        <p className="mt-1 max-w-[60ch] text-sm text-muted">
+                            {t('admin.schedule.accTimedOnly')}
+                        </p>
+                    ) : null}
+                    {schedule === null ? (
+                        <p
+                            role="status"
+                            className="mt-1 max-w-[60ch] text-sm text-warn"
+                        >
+                            {t('admin.schedule.empty')}
+                        </p>
+                    ) : null}
                 </div>
                 <form noValidate onSubmit={(event) => event.preventDefault()}>
                     <Tabs
@@ -798,5 +830,25 @@ export default function AdminSchedule({
                 </AlertDialogContent>
             </AlertDialog>
         </>
+    );
+}
+
+export default function AdminSchedule({
+    schedule,
+    server,
+    serverTabs,
+}: {
+    schedule: Schedule | null;
+    server: ScheduleServer | null;
+    serverTabs: ServerTabsData;
+}) {
+    return (
+        <ServerTabs servers={serverTabs}>
+            <ScheduleEditor
+                key={server?.slug ?? ''}
+                schedule={schedule}
+                server={server}
+            />
+        </ServerTabs>
     );
 }

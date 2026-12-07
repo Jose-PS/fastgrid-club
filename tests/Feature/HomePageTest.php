@@ -67,6 +67,7 @@ test('the home page renders its component with the headline and every section ti
 
 test('the home page exposes the schedule days with their segments and no fixed format', function () {
     homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true]);
 
     $week = homeProps()['week'];
 
@@ -253,6 +254,7 @@ test('the in-game name shown on the home page is the custom title as written', f
 
 test('the countdown targets the start of the next race window and compensates with the server clock', function () {
     homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true]);
 
     $props = homeProps();
 
@@ -263,6 +265,7 @@ test('the countdown targets the start of the next race window and compensates wi
 
 test('inside a race window the home page reports races in progress and counts down to the following window', function () {
     homeTravel('2026-11-07 19:15:00');
+    Server::factory()->create(['is_active' => true]);
 
     $week = homeProps()['week'];
 
@@ -273,6 +276,7 @@ test('inside a race window the home page reports races in progress and counts do
 
 test('after the last race window the countdown targets the first race window of the next week', function () {
     homeTravel('2026-11-08 10:00:00');
+    Server::factory()->create(['is_active' => true]);
 
     $week = homeProps()['week'];
 

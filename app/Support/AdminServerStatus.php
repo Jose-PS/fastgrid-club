@@ -51,14 +51,14 @@ final class AdminServerStatus
     public function summary(Server $server, ?CarbonImmutable $now = null): array
     {
         $now ??= CarbonImmutable::now();
-        $window = $this->calendar->scheduleWindowAt($now);
+        $window = $this->calendar->scheduleWindowAt($server, $now);
 
         return [
             'live' => $this->live($server, $now),
-            'block' => ($window->isRaceWeekend() ? TrackMode::RaceWeekend : TrackMode::Practice)->value,
-            'block_key' => $window->key,
+            'block' => ($window?->isRaceWeekend() === true ? TrackMode::RaceWeekend : TrackMode::Practice)->value,
+            'block_key' => $window?->key,
             'planning_paused' => $server->planning_paused,
-            'pending_config' => $this->pendingConfig($server, $window->key),
+            'pending_config' => $window !== null && $this->pendingConfig($server, $window->key),
             'last_apply' => $this->lastApply($server),
             'last_catalog_sync' => $this->lastCatalogSync($server),
         ];

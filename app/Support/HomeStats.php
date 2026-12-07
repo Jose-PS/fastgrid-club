@@ -183,15 +183,15 @@ final class HomeStats
             ->whereNotNull('cycle_index')
             ->whereNotNull('ended_at')
             ->orderByDesc('started_at')
-            ->first(['started_at']);
+            ->first(['started_at', 'server_id']);
 
         $sessions = collect();
 
         if ($latest !== null) {
             try {
-                $window = $this->calendar->scheduleWindowAt(CarbonImmutable::instance($latest->started_at));
+                $window = $this->calendar->scheduleWindowAt($latest->server, CarbonImmutable::instance($latest->started_at));
 
-                $sessions = ServerSession::query()
+                $sessions = $window === null ? collect() : ServerSession::query()
                     ->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id'))
                     ->where('type', SessionType::Race)
                     ->whereNotNull('cycle_index')

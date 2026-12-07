@@ -16,14 +16,16 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
+ * @property int $server_id
  * @property Carbon $effective_from
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property-read Server $server
  * @property-read User|null $creator
  * @property-read Collection<int, ScheduleSegment> $segments
  */
-#[Fillable(['effective_from', 'created_by'])]
+#[Fillable(['server_id', 'effective_from', 'created_by'])]
 class ScheduleVersion extends Model
 {
     /** @use HasFactory<ScheduleVersionFactory> */
@@ -39,13 +41,22 @@ class ScheduleVersion extends Model
         ];
     }
 
-    public static function activeAt(CarbonInterface $at): ?self
+    public static function activeAt(Server $server, CarbonInterface $at): ?self
     {
         return self::query()
+            ->where('server_id', $server->id)
             ->where('effective_from', '<=', $at)
             ->orderByDesc('effective_from')
             ->orderByDesc('id')
             ->first();
+    }
+
+    /**
+     * @return BelongsTo<Server, $this>
+     */
+    public function server(): BelongsTo
+    {
+        return $this->belongsTo(Server::class);
     }
 
     /**

@@ -80,7 +80,12 @@ class ReconcileServer
             return $this->converge($server, $override->configPlan(), $override->week, $override->blockKey(), $now, $force);
         }
 
-        $window = $this->calendar->scheduleWindowAt($now);
+        $window = $this->calendar->scheduleWindowAt($server, $now);
+
+        if ($window === null) {
+            return ReconcileResult::NoConfig;
+        }
+
         $week = $this->weekFor($server, $window);
         $plan = $this->buildPlan->handle($server, $week, $window);
 

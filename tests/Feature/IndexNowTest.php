@@ -48,6 +48,7 @@ test('robots.txt is not captured by the key route', function () {
 
 test('the lastmod of a page is the latest updated_at of the data it shows', function () {
     $week = Week::factory()->startingAt(CarbonImmutable::now()->addWeek())->create();
+    ScheduleVersion::query()->delete();
     $old = CarbonImmutable::parse('2026-01-01 10:00:00');
     $recent = CarbonImmutable::parse('2026-03-05 08:30:00');
     Week::query()->whereKey($week->id)->update(['updated_at' => $old]);
@@ -87,6 +88,7 @@ test('the command sends nothing and skips the request when no key is configured'
 test('the command sends all urls the first time and only changed ones afterwards', function () {
     Http::fake(['api.indexnow.org/*' => Http::response('', 202)]);
     $week = Week::factory()->create();
+    ScheduleVersion::query()->delete();
     Week::query()->whereKey($week->id)->update(['updated_at' => '2026-02-02 12:00:00']);
 
     $this->artisan('seo:indexnow')->assertSuccessful();

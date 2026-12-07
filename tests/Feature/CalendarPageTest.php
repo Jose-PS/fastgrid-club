@@ -12,6 +12,10 @@ use App\Models\Week;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
+beforeEach(function () {
+    $this->server = Server::factory()->create();
+});
+
 function calendarProps(): array
 {
     return test()->get(route('calendar'))->assertOk()->inertiaProps();
@@ -77,7 +81,7 @@ test('the seeded schedule lists the saturday practice and race windows with thei
 
 test('a window crossing midnight is split between both days and lap races are exposed', function () {
     madridTravel('2026-11-04 12:00:00');
-    $version = ScheduleVersion::factory()->create(['effective_from' => CarbonImmutable::parse('2026-11-01 00:00', 'Europe/Madrid')->setTimezone('UTC')]);
+    $version = ScheduleVersion::factory()->create(['server_id' => $this->server->id, 'effective_from' => CarbonImmutable::parse('2026-11-01 00:00', 'Europe/Madrid')->setTimezone('UTC')]);
     foreach ([
         ['weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60],
         ['weekday' => 1, 'starts_at' => '22:00', 'practice_minutes' => 15, 'qualifying_minutes' => 30, 'race_duration_type' => 'laps', 'race_laps' => 10],
@@ -162,7 +166,7 @@ test('it marks today, past days and race days', function () {
 
 test('a next week in voting has no configuration and the real voting deadline', function () {
     madridTravel('2026-11-04 12:00:00');
-    $server = Server::factory()->create();
+    $server = $this->server;
     Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create();
     Week::factory()->for($server)->startingAt(CarbonImmutable::now()->addWeek())->status(WeekStatus::Voting)->create();
 
@@ -175,7 +179,7 @@ test('a next week in voting has no configuration and the real voting deadline', 
 
 test('a scheduled week exposes its track and cars', function () {
     madridTravel('2026-11-04 12:00:00');
-    $server = Server::factory()->create();
+    $server = $this->server;
     $track = Track::factory()->create(['display' => 'Imola GP']);
     $cars = Car::factory()->count(2)->sequence(['display_name' => 'Car A'], ['display_name' => 'Car B'])->create();
     $week = Week::factory()->for($server)->startingAt(CarbonImmutable::now()->addWeek())->status(WeekStatus::Scheduled)->create(['track_id' => $track->id]);
@@ -189,7 +193,7 @@ test('a scheduled week exposes its track and cars', function () {
         ->and($next['configuration']['cars'])->toEqualCanonicalizing(['Car A', 'Car B']);
 });
 
-test('it still renders the schedule when there are no servers or weeks', function () {
+test('it still renders the schedule when the server has no weeks', function () {
     madridTravel('2026-11-04 12:00:00');
 
     $props = calendarProps();
@@ -209,7 +213,7 @@ test('it shares the calendar and strip translations', function () {
 
 test('the calendar query count does not grow with the data', function () {
     madridTravel('2026-11-04 12:00:00');
-    $server = Server::factory()->create();
+    $server = $this->server;
     $cars = Car::factory()->count(3)->create();
     foreach ([0, 1] as $offset) {
         $week = Week::factory()->for($server)->startingAt(CarbonImmutable::now()->addWeeks($offset))->status(WeekStatus::Scheduled)->create(['track_id' => Track::factory()->create()->id]);
@@ -225,7 +229,7 @@ test('the calendar query count does not grow with the data', function () {
 
 test('an active current week without configuration is announced as to be announced, not as voting', function () {
     madridTravel('2026-11-04 12:00:00');
-    $server = Server::factory()->create();
+    $server = $this->server;
     Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create();
 
     $current = calendarProps()['weeks'][0];

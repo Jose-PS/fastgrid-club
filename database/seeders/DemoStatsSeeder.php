@@ -61,7 +61,7 @@ class DemoStatsSeeder extends Seeder
         DB::transaction(function () use ($server, $calendar, $results, $rebuild, $now, $week, $cars, $drivers): void {
             $rows = $this->practiceLaps($server, $week, $cars, $drivers, $now);
 
-            $window = $this->lastRaceWindow($calendar, $now);
+            $window = $this->lastRaceWindow($server, $calendar, $now);
             $saturday = $this->raceWeek($server, $week, $calendar, $window);
             $qualifyingMinutes = $window->qualifyingMinutes ?? self::DEMO_QUALIFYING_MINUTES;
             $raceMinutes = $window->raceMinutes ?? self::DEMO_RACE_MINUTES;
@@ -158,13 +158,13 @@ class DemoStatsSeeder extends Seeder
             : Car::query()->where('active', true)->orderBy('id')->limit(3)->get();
     }
 
-    private function lastRaceWindow(WeekCalendar $calendar, CarbonImmutable $now): ScheduleWindow
+    private function lastRaceWindow(Server $server, WeekCalendar $calendar, CarbonImmutable $now): ScheduleWindow
     {
         $weekStart = $calendar->weekStartFor($now);
 
         for ($weeksBack = 0; $weeksBack < self::WEEKS_LOOKBACK; $weeksBack++) {
             $windows = array_filter(
-                $calendar->scheduleWindows($weekStart),
+                $calendar->scheduleWindows($server, $weekStart),
                 fn (ScheduleWindow $window): bool => $window->isRaceWeekend() && $window->endsAt->lessThanOrEqualTo($now),
             );
 

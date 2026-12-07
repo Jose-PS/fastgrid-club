@@ -107,8 +107,12 @@ class LogResults implements ResultsSource
     private function grid(ServerSession $session): array
     {
         try {
-            $window = app(WeekCalendar::class)->scheduleWindowAt(CarbonImmutable::instance($session->started_at));
+            $window = app(WeekCalendar::class)->scheduleWindowAt($session->server, CarbonImmutable::instance($session->started_at));
         } catch (LogicException) {
+            return [];
+        }
+
+        if ($window === null) {
             return [];
         }
 

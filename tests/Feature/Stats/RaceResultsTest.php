@@ -266,8 +266,8 @@ test('with two qualifyings in the window the latest one before the race gives th
 });
 
 test('the grid is empty when there is no schedule version in effect', function () {
-    ScheduleVersion::query()->delete();
     $server = Server::factory()->create();
+    ScheduleVersion::query()->delete();
     $race = raceSession(['server_id' => $server->id]);
     $driver = Driver::factory()->create();
     driverLaps($race, $driver, array_fill(0, 5, 90000));
@@ -385,8 +385,8 @@ test('each race window starts its own numbering at zero', function () {
 });
 
 test('sessions get no cycle index when there is no schedule version in effect', function () {
-    ScheduleVersion::query()->delete();
     $server = Server::factory()->create(['is_active' => true]);
+    ScheduleVersion::query()->delete();
     $lines = statsFixture('race-weekend.log');
     statsWeekFor($server, $lines);
 

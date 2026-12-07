@@ -35,8 +35,8 @@ class CalendarController extends Controller
             'pageTranslations' => $translations->forGroups(['cal', 'strip', 'week']),
             'serverNow' => $this->iso($calendar, $now),
             'weeks' => [
-                $this->serialize('current', $currentStart, $this->storedFor($stored, $currentStart), $calendar, $now),
-                $this->serialize('next', $nextStart, $this->storedFor($stored, $nextStart), $calendar, $now),
+                $this->serialize('current', $currentStart, $this->storedFor($stored, $currentStart), $calendar, $now, $server),
+                $this->serialize('next', $nextStart, $this->storedFor($stored, $nextStart), $calendar, $now, $server),
             ],
         ]);
     }
@@ -52,7 +52,7 @@ class CalendarController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function serialize(string $key, CarbonImmutable $weekStart, ?Week $week, WeekCalendar $calendar, CarbonImmutable $now): array
+    private function serialize(string $key, CarbonImmutable $weekStart, ?Week $week, WeekCalendar $calendar, CarbonImmutable $now, ?Server $server): array
     {
         $configured = $week !== null && $week->track !== null && $week->status !== WeekStatus::Voting;
 
@@ -67,7 +67,7 @@ class CalendarController extends Controller
                 'track' => $week->track->display,
                 'cars' => $week->cars->sortBy([['display_name', 'asc'], ['id', 'asc']])->pluck('display_name')->values()->all(),
             ] : null,
-            'days' => $calendar->scheduleDays($weekStart, $now),
+            'days' => $calendar->scheduleDays($server, $weekStart, $now),
         ];
     }
 

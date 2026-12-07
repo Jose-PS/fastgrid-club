@@ -52,7 +52,7 @@ beforeEach(function () {
 
 function currentBlockKey(): string
 {
-    return app(WeekCalendar::class)->scheduleWindowAt(CarbonImmutable::now())->key;
+    return app(WeekCalendar::class)->scheduleWindowAt(test()->server, CarbonImmutable::now())->key;
 }
 
 function plannedWeek(Server $server): Week
@@ -285,7 +285,7 @@ test('an integration failing alert says which event type is behind it', function
 
 test('the summary reports the race weekend mode and the window key during a race window', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-14 18:30:00', 'Europe/Madrid'));
-    $key = app(WeekCalendar::class)->scheduleWindowAt(CarbonImmutable::now())->key;
+    $key = app(WeekCalendar::class)->scheduleWindowAt($this->server, CarbonImmutable::now())->key;
 
     $summary = app(AdminServerStatus::class)->summary($this->server);
 

@@ -90,10 +90,11 @@ class StructuredData
         $weekStarts = [$currentStart, $this->calendar->nextWeekStart($currentStart)];
         $tracks = $this->trackNames($weekStarts);
         $canonical = $this->pageMeta->absoluteUrl('calendar', $locale);
+        $server = Server::query()->primary()->first();
         $events = [];
 
         foreach ($weekStarts as $weekStart) {
-            foreach ($this->calendar->scheduleWindows($weekStart) as $window) {
+            foreach ($this->calendar->scheduleWindows($server, $weekStart) as $window) {
                 if (! $window->isRaceWeekend() || $window->endsAt->lessThanOrEqualTo($now) || $window->startsAt->greaterThanOrEqualTo($limit)) {
                     continue;
                 }

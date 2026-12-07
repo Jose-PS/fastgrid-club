@@ -236,7 +236,7 @@ test('a schedule plan keeps exactly the snapshot format it had before the overri
 
 test('the plan the schedule builds produces no override keys in its snapshot', function () {
     $week = Week::query()->with(['track.pairedTrack', 'cars'])->first();
-    $window = app(WeekCalendar::class)->scheduleWindowAt(ovrNow());
+    $window = app(WeekCalendar::class)->scheduleWindowAt($this->server, ovrNow());
     $plan = app(BuildConfigPlan::class)->handle($this->server, $week, $window);
 
     expect(array_keys(app(ApplyServerConfig::class)->snapshotFor($this->server, $plan)))->toBe([
@@ -276,7 +276,7 @@ test('an override whose until has passed hands the server back to the schedule s
     expect(ovrReconcile($this->server))->toBe(ReconcileResult::Applied);
 
     $last = ConfigApplication::query()->latest('id')->first();
-    $window = app(WeekCalendar::class)->scheduleWindowAt(ovrNow());
+    $window = app(WeekCalendar::class)->scheduleWindowAt($this->server, ovrNow());
 
     expect($last->block_key)->toBe($window->key)
         ->and($last->snapshot['server_name'])->not->toBe('FastGrid | Open night')

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Requests;
 
 use App\Actions\Schedule\SaveSchedule;
+use App\Enums\Game;
 use App\Enums\RaceDurationType;
 use App\Enums\WeatherType;
+use App\Models\Server;
 use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
@@ -14,6 +16,8 @@ use Illuminate\Validation\Rule;
 
 class SaveScheduleRequest extends FormRequest
 {
+    private ?Server $targetServer = null;
+
     public function authorize(): bool
     {
         return true;
@@ -25,6 +29,7 @@ class SaveScheduleRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'server' => ['nullable', 'string', Rule::exists('servers', 'slug')],
             'apply' => ['required', Rule::in([SaveSchedule::APPLY_TOMORROW, SaveSchedule::APPLY_NOW])],
             'segments' => ['required', 'array', 'min:1'],
             'segments.*' => ['array'],
@@ -46,6 +51,7 @@ class SaveScheduleRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'server.exists' => __('admin.schedule.errServer'),
             'apply.required' => __('admin.schedule.errApply'),
             'apply.in' => __('admin.schedule.errApply'),
             'segments.required' => __('admin.schedule.errSegments'),
@@ -140,6 +146,23 @@ class SaveScheduleRequest extends FormRequest
         return (string) $this->validated('apply');
     }
 
+    public function targetServer(): Server
+    {
+        if ($this->targetServer !== null) {
+            return $this->targetServer;
+        }
+
+        $slug = $this->input('server');
+
+        $server = is_string($slug) && $slug !== ''
+            ? Server::query()->where('slug', $slug)->first()
+            : Server::query()->primary()->first();
+
+        abort_if($server === null, 404);
+
+        return $this->targetServer = $server;
+    }
+
     /**
      * @param  array<array-key, mixed>  $segment
      */
@@ -162,6 +185,10 @@ class SaveScheduleRequest extends FormRequest
                 $validator->errors()->add("segments.$index.race_laps", __('admin.schedule.errRaceLaps'));
             }
         } elseif ($type === RaceDurationType::Laps->value) {
+            if ($this->targetServer()->game === Game::Acc) {
+                $validator->errors()->add("segments.$index.race_duration_type", __('admin.schedule.errRaceTypeAcc'));
+            }
+
             if ($laps === null) {
                 $validator->errors()->add("segments.$index.race_laps", __('admin.schedule.errRaceLaps'));
             }

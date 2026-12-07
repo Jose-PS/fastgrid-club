@@ -5,10 +5,15 @@ declare(strict_types=1);
 use App\Enums\RaceDurationType;
 use App\Models\ScheduleSegment;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
 use App\Support\ScheduleWindow;
 use App\Support\WeekCalendar;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+
+beforeEach(function () {
+    $this->server = Server::factory()->create();
+});
 
 function scheduleLocal(string $datetime): CarbonImmutable
 {
@@ -22,7 +27,7 @@ function scheduleUtc(CarbonImmutable $instant): string
 
 function scheduleVersionWith(string $effectiveFrom, array $segments): ScheduleVersion
 {
-    $version = ScheduleVersion::factory()->create(['effective_from' => scheduleLocal($effectiveFrom)->setTimezone('UTC')]);
+    $version = ScheduleVersion::factory()->create(['server_id' => test()->server->id, 'effective_from' => scheduleLocal($effectiveFrom)->setTimezone('UTC')]);
 
     foreach ($segments as $segment) {
         ScheduleSegment::factory()->create(array_merge(['schedule_version_id' => $version->id], $segment));
@@ -33,7 +38,7 @@ function scheduleVersionWith(string $effectiveFrom, array $segments): ScheduleVe
 
 function scheduleWindowsOf(string $localMonday): array
 {
-    return (new WeekCalendar)->scheduleWindows(scheduleLocal($localMonday));
+    return (new WeekCalendar)->scheduleWindows(test()->server, scheduleLocal($localMonday));
 }
 
 function scheduleSpans(array $windows): array
@@ -106,7 +111,7 @@ test('a week without a monday midnight segment starts with the last segment of t
 });
 
 test('a new version cuts the old window and starts with the segment containing that instant', function () {
-    $old = ScheduleVersion::query()->sole();
+    $old = ScheduleVersion::query()->where('server_id', $this->server->id)->sole();
     $new = scheduleVersionWith('2026-11-11 10:00', [
         ['weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60],
         ['weekday' => 3, 'starts_at' => '12:00', 'practice_minutes' => null, 'qualifying_minutes' => 15, 'race_duration_type' => 'laps', 'race_laps' => 5],
@@ -164,10 +169,10 @@ test('daylight saving weeks have no gaps and the expected length', function (str
 test('scheduleWindowAt includes the start and excludes the end', function () {
     $calendar = new WeekCalendar;
 
-    $saturdayEvening = $calendar->scheduleWindowAt(scheduleLocal('2026-11-14 18:00:00'));
-    $justBefore = $calendar->scheduleWindowAt(scheduleLocal('2026-11-14 17:59:59'));
-    $sundayStart = $calendar->scheduleWindowAt(scheduleLocal('2026-11-15 00:00:00'));
-    $mondayStart = $calendar->scheduleWindowAt(scheduleLocal('2026-11-16 00:00:00'));
+    $saturdayEvening = $calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-14 18:00:00'));
+    $justBefore = $calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-14 17:59:59'));
+    $sundayStart = $calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-15 00:00:00'));
+    $mondayStart = $calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-16 00:00:00'));
 
     expect(scheduleUtc($saturdayEvening->startsAt))->toBe('2026-11-14 17:00')
         ->and($saturdayEvening->isRaceWeekend())->toBeTrue()
@@ -178,11 +183,15 @@ test('scheduleWindowAt includes the start and excludes the end', function () {
         ->and($mondayStart->key)->toContain('2026-W47');
 });
 
-test('there must be a version in effect', function () {
-    ScheduleVersion::query()->delete();
+test('a server without schedule has no windows, no window now and no next race', function () {
+    $acc = Server::factory()->acc()->create();
+    $calendar = new WeekCalendar;
 
-    (new WeekCalendar)->scheduleWindows(scheduleLocal('2026-11-09'));
-})->throws(LogicException::class);
+    expect($calendar->scheduleWindows($acc, scheduleLocal('2026-11-09')))->toBe([])
+        ->and($calendar->scheduleWindowAt($acc, scheduleLocal('2026-11-10 12:00')))->toBeNull()
+        ->and($calendar->nextRaceWindowStart($acc, scheduleLocal('2026-11-10 12:00')))->toBeNull()
+        ->and(collect($calendar->scheduleDays($acc, scheduleLocal('2026-11-09'), scheduleLocal('2026-11-10 12:00')))->pluck('segments')->flatten()->all())->toBe([]);
+});
 
 test('a version that starts after the week leaves it without schedule', function () {
     ScheduleVersion::query()->delete();
@@ -190,15 +199,43 @@ test('a version that starts after the week leaves it without schedule', function
         ['weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60],
     ]);
 
-    (new WeekCalendar)->scheduleWindowAt(scheduleLocal('2026-11-10 12:00'));
-})->throws(LogicException::class);
+    expect((new WeekCalendar)->scheduleWindowAt($this->server, scheduleLocal('2026-11-10 12:00')))->toBeNull();
+});
+
+test('a first version that starts mid-week only covers the week from that instant', function () {
+    ScheduleVersion::query()->delete();
+    scheduleVersionWith('2026-11-11 10:00', [
+        ['weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60],
+    ]);
+
+    $calendar = new WeekCalendar;
+
+    expect(scheduleSpans(scheduleWindowsOf('2026-11-09')))->toBe(['2026-11-11 09:00/2026-11-15 23:00'])
+        ->and($calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-11 09:59')))->toBeNull()
+        ->and($calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-11 10:00'))?->practiceMinutes)->toBe(60);
+});
+
+test('each server reads only its own versions', function () {
+    $acc = Server::factory()->acc()->create();
+    $accVersion = ScheduleVersion::factory()->create(['server_id' => $acc->id, 'effective_from' => scheduleLocal('2026-01-01 00:00')->setTimezone('UTC')]);
+    ScheduleSegment::factory()->create(['schedule_version_id' => $accVersion->id, 'weekday' => 3, 'starts_at' => '20:00', 'practice_minutes' => null, 'race_duration_type' => 'time', 'race_minutes' => 30]);
+    $calendar = new WeekCalendar;
+
+    $evo = $calendar->scheduleWindows($this->server, scheduleLocal('2026-11-09'));
+    $accWindows = $calendar->scheduleWindows($acc, scheduleLocal('2026-11-09'));
+
+    expect($evo)->toHaveCount(8)
+        ->and(collect($evo)->pluck('versionId')->unique()->all())->not->toContain($accVersion->id)
+        ->and(collect($accWindows)->pluck('versionId')->unique()->all())->toBe([$accVersion->id])
+        ->and(scheduleSpans($accWindows))->toBe(['2026-11-08 23:00/2026-11-11 19:00', '2026-11-11 19:00/2026-11-15 23:00']);
+});
 
 test('nextRaceWindowStart returns the start of the next race window strictly after the instant', function () {
     $calendar = new WeekCalendar;
 
-    $fromWeekday = $calendar->nextRaceWindowStart(scheduleLocal('2026-11-11 12:00:00'));
-    $inside = $calendar->nextRaceWindowStart(scheduleLocal('2026-11-14 18:30:00'));
-    $atStart = $calendar->nextRaceWindowStart(scheduleLocal('2026-11-14 18:00:00'));
+    $fromWeekday = $calendar->nextRaceWindowStart($this->server, scheduleLocal('2026-11-11 12:00:00'));
+    $inside = $calendar->nextRaceWindowStart($this->server, scheduleLocal('2026-11-14 18:30:00'));
+    $atStart = $calendar->nextRaceWindowStart($this->server, scheduleLocal('2026-11-14 18:00:00'));
 
     expect(scheduleUtc($fromWeekday))->toBe('2026-11-14 17:00')
         ->and(scheduleUtc($inside))->toBe('2026-11-21 17:00')
@@ -211,26 +248,32 @@ test('nextRaceWindowStart is null when neither this week nor the next has a race
         ['weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60],
     ]);
 
-    expect((new WeekCalendar)->nextRaceWindowStart(scheduleLocal('2026-11-11 12:00:00')))->toBeNull();
+    expect((new WeekCalendar)->nextRaceWindowStart($this->server, scheduleLocal('2026-11-11 12:00:00')))->toBeNull();
 });
 
 test('a calendar instance loads the schedule once and forgetSchedule drops it', function () {
     $calendar = new WeekCalendar;
     $monday = scheduleLocal('2026-11-09');
+    $acc = Server::factory()->acc()->create();
 
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $calendar->scheduleWindows($monday);
-    $calendar->scheduleWindows($monday);
-    $calendar->scheduleWindowAt(scheduleLocal('2026-11-11 12:00'));
-    $calendar->nextRaceWindowStart(scheduleLocal('2026-11-11 12:00'));
+    $calendar->scheduleWindows($this->server, $monday);
+    $calendar->scheduleWindows($this->server, $monday);
+    $calendar->scheduleWindowAt($this->server, scheduleLocal('2026-11-11 12:00'));
+    $calendar->nextRaceWindowStart($this->server, scheduleLocal('2026-11-11 12:00'));
 
     $loaded = count(DB::getQueryLog());
 
-    $calendar->forgetSchedule();
-    $calendar->scheduleWindows($monday);
+    $calendar->forgetSchedule($acc);
+    $calendar->scheduleWindows($this->server, $monday);
+    $afterOtherForget = count(DB::getQueryLog());
+
+    $calendar->forgetSchedule($this->server);
+    $calendar->scheduleWindows($this->server, $monday);
 
     expect($loaded)->toBeLessThanOrEqual(2)
-        ->and(count(DB::getQueryLog()))->toBeGreaterThan($loaded);
+        ->and($afterOtherForget)->toBe($loaded)
+        ->and(count(DB::getQueryLog()))->toBeGreaterThan($afterOtherForget);
 });
