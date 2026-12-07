@@ -97,54 +97,64 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                 </span>
             </div>
 
-            <div className="flex items-center gap-4 rounded-md border border-border bg-bg p-3.5">
-                <div className="w-28 shrink-0">
-                    {summary.trackSvg !== null ? (
-                        <TrackSvgFigure
-                            data={summary.trackSvg}
-                            label={t('status.trackAria', {
-                                track: status.track ?? '',
-                            })}
-                        />
-                    ) : (
-                        <TrackDiagram />
-                    )}
-                </div>
-                <div className="grid min-w-0 gap-1.5">
-                    <p className="font-display text-xl leading-tight font-bold tracking-[-0.015em]">
-                        {configuration?.track ?? t('cal.tba')}
-                    </p>
-                    <div className="flex flex-wrap items-center gap-1.5 text-sm">
-                        {lengthM !== null ? (
-                            <span className="rounded-sm border border-border px-2 py-0.5 mono text-[13px]">
-                                {formatNumber(lengthM / 1000, locale, {
-                                    maximumFractionDigits: 1,
-                                })}{' '}
-                                km
-                            </span>
-                        ) : null}
-                        {configuration?.category ? (
-                            <span className="rounded-sm border border-border-strong px-2 py-0.5">
-                                {t(`props.group.${configuration.category}`)}
-                            </span>
+            <div className="grid gap-3 rounded-md border border-border bg-bg p-3.5">
+                <div className="flex items-center gap-4">
+                    <div className="w-28 shrink-0">
+                        {summary.trackSvg !== null ? (
+                            <TrackSvgFigure
+                                data={{
+                                    ...summary.trackSvg,
+                                    attribution: null,
+                                }}
+                                label={t('status.trackAria', {
+                                    track: status.track ?? '',
+                                })}
+                            />
                         ) : (
-                            configuration?.cars
-                                .slice(0, VISIBLE_CARS)
-                                .map((car) => (
-                                    <CarLabel
-                                        key={car}
-                                        name={car}
-                                        className="rounded-sm border border-border-strong px-2 py-0.5"
-                                    />
-                                ))
+                            <TrackDiagram />
                         )}
-                        {hiddenCars > 0 ? (
-                            <span className="text-muted">
-                                {t('game.moreCars', { count: hiddenCars })}
-                            </span>
-                        ) : null}
+                    </div>
+                    <div className="grid min-w-0 gap-1.5">
+                        <p className="font-display text-xl leading-tight font-bold tracking-[-0.015em]">
+                            {configuration?.track ?? t('cal.tba')}
+                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+                            {lengthM !== null ? (
+                                <span className="rounded-sm border border-border px-2 py-0.5 mono text-[13px]">
+                                    {formatNumber(lengthM / 1000, locale, {
+                                        maximumFractionDigits: 1,
+                                    })}{' '}
+                                    km
+                                </span>
+                            ) : null}
+                            {configuration?.category ? (
+                                <span className="rounded-sm border border-border-strong px-2 py-0.5">
+                                    {t(`props.group.${configuration.category}`)}
+                                </span>
+                            ) : (
+                                configuration?.cars
+                                    .slice(0, VISIBLE_CARS)
+                                    .map((car) => (
+                                        <CarLabel
+                                            key={car}
+                                            name={car}
+                                            className="rounded-sm border border-border-strong px-2 py-0.5"
+                                        />
+                                    ))
+                            )}
+                            {hiddenCars > 0 ? (
+                                <span className="text-muted">
+                                    {t('game.moreCars', { count: hiddenCars })}
+                                </span>
+                            ) : null}
+                        </div>
                     </div>
                 </div>
+                {summary.trackSvg?.attribution ? (
+                    <p className="text-xs text-muted">
+                        {summary.trackSvg.attribution}
+                    </p>
+                ) : null}
             </div>
 
             <p className="text-sm">
