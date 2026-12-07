@@ -241,9 +241,10 @@ test('an evo proposal is not found through the acc routes', function () {
     expect(Vote::query()->count())->toBe(0);
 });
 
-test('the status endpoint of acc answers with the format of the evo one', function () {
+test('the status endpoint of acc answers with the evo format plus the live drivers', function () {
     $evo = $this->getJson('/api/estado')->assertOk()->json();
     $acc = $this->getJson('/api/estado/acc')->assertOk()->json();
 
-    expect(array_keys($acc))->toBe(array_keys($evo));
+    expect(array_keys($evo))->not->toContain('drivers')
+        ->and(array_keys($acc))->toBe([...array_keys($evo), 'drivers']);
 });
