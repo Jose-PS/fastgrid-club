@@ -9,13 +9,15 @@ cp deploy/server/.env.example ~/acevo-server/.env
 chmod 600 ~/acevo-server/.env
 ```
 
-Editar `.env` con las credenciales reales.
+Editar `.env` con las credenciales reales, incluido `API_TOKEN` (mínimo 32 caracteres; el mismo valor que `SERVER_TOKEN` en la web).
 
 ## Override de compose
 
 - `cpus: 1.5`, `mem_limit: 2g`, `memswap_limit: 2.5g`, `restart: unless-stopped`.
 - Publica `9700/tcp`, `9700/udp` y `8080/tcp`.
-- El dashboard (8090) no se publica en el host: el contenedor se une a la red docker externa `edge` y lo sirve el Caddy compartido.
+- Imagen `ghcr.io/jose-ps/proton-game-server:${IMAGE_TAG:-latest}`.
+- El dashboard (8090) no se publica ni pasa por Caddy: el contenedor se une a la red docker externa `games`, la misma que la web.
+- La red se crea una vez en el VPS: `docker network create games`.
 
 ## Login de Steam
 
@@ -44,28 +46,9 @@ docker compose down && docker compose up -d
 
 App id del servidor dedicado: `4564210`. Unos 435 MB de descarga y 1.1 GB instalado.
 
-## Panel web
+## Panel y API
 
-https://acevo.<DOMINIO>
-
-El fragmento `deploy/sites/acevo.caddy` va en `/opt/edge/sites/` del VPS. Usa el Cloudflare Origin Certificate de <DOMINIO> (cubre `*.<DOMINIO>`).
-
-Aplicar:
-
-```
-docker exec edge-caddy-1 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-docker exec edge-caddy-1 caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
-```
-
-DNS: registro A `acevo` -> `<IP_DEL_VPS>`, proxied en Cloudflare.
-
-## Cloudflare WAF
-
-La regla custom «Bloquear spam» de la zona de <DOMINIO> bloqueaba `/static/` (CSS/JS del panel). Se cambió esa línea a:
-
-```
-(starts_with(lower(http.request.uri.path), "/static/") and http.host ne "acevo.<DOMINIO>")
-```
+El panel no se publica en internet. La web lo llama por `http://acevo-server:8090` dentro de la red `games`. La API exige la cabecera `Authorization: Bearer <token>`: el token es `API_TOKEN` en el servidor y `SERVER_TOKEN` en la web.
 
 ## Puertos de juego
 

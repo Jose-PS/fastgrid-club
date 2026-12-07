@@ -1,5 +1,6 @@
 services:
   acevo-server:
+    image: ghcr.io/jose-ps/proton-game-server:${IMAGE_TAG:-latest}
     cpus: 1.5
     mem_limit: 2g
     memswap_limit: 2.5g
@@ -10,8 +11,9 @@ services:
       - "8080:8080/tcp"
     networks:
       - default
-      - edge
+      - games
 
 networks:
-  edge:
+  games:
     external: true
+    name: games

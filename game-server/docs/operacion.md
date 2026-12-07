@@ -2,7 +2,7 @@
 
 ## Panel
 
-Panel web del autor del repo (no es oficial de Kunos), en Python stdlib (`dashboard/app.py`). API JSON con Basic Auth (usuario `admin`):
+Panel web del autor del repo (no es oficial de Kunos), en Python stdlib (`dashboard/app.py`). API JSON con token Bearer (`API_TOKEN`), sin publicar fuera de la red `games`:
 
 - `/api/config`
 - `/api/configs`
@@ -117,6 +117,5 @@ El contenedor llevaba 44 h arriba sin reinicios.
 ## Desinstalar
 
 1. `docker compose down`
-2. Borrar `~/acevo-server` y `/opt/edge/sites/acevo.caddy`.
-3. Recargar Caddy.
-4. Quitar el DNS `acevo` y la excepción en la regla WAF.
+2. Borrar `~/acevo-server`.
+3. Si ninguna otra cosa la usa, quitar la red: `docker network rm games`.

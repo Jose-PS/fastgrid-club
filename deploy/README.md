@@ -8,7 +8,7 @@ Procedimiento de despliegue en el VPS de producción y vuelta atrás.
 Caddy compartido (/opt/edge, proyecto de compose `edge`, puertos 80/443)
   -> contenedor `app` de este repo (alias `fastgrid-app` en la red `edge`, puerto interno 8000)
        -> `db` (PostgreSQL), `redis` y `ssr` en la red interna `backend`
-  <- `queue` y `scheduler` salen a Internet y al panel del juego (`http://acevo-server:8090`) por `edge`
+  <- `queue` y `scheduler` salen a Internet por `edge`; `app`, `queue` y `scheduler` llegan al panel del juego (`http://acevo-server:8090`) por la red externa `games`
   `backup` en `backend` (lee `db`, escribe el latido en `redis`) y en `backup-egress`, una red propia solo para la subida externa
 ```
 
@@ -38,9 +38,10 @@ Caddy compartido (/opt/edge, proyecto de compose `edge`, puertos 80/443)
 
 ## Bootstrap único en el VPS
 
-1. Red compartida (ya existe por los otros proyectos):
+1. Redes externas (`edge` ya existe por los otros proyectos; `games` se crea una vez y la comparte con el servidor de juego):
    ```sh
    docker network inspect edge || docker network create edge
+   docker network inspect games || docker network create games
    ```
 2. Crear la carpeta. Los ficheros los copia el job `deploy` por SCP; para un arranque manual, copiar antes `deploy/`, `docker/backup` desde el repo:
    ```sh
@@ -59,7 +60,7 @@ Caddy compartido (/opt/edge, proyecto de compose `edge`, puertos 80/443)
    - `TRUSTED_PROXIES`: subred de `edge`, para que la IP real del cliente llegue a Laravel. Se obtiene con `docker network inspect edge --format '{{(index .IPAM.Config 0).Subnet}}'`.
    - `MAIL_*`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `STEAM_API_KEY` (opcional).
    - `MAIL_SCHEME` solo admite `smtp` (STARTTLS en el 587, la plantilla lo trae así) o `smtps` (TLS directo, normalmente el 465). `tls` no es válido y provoca un 500 al pedir el enlace mágico.
-   - `SERVER_USER` y `SERVER_PASS`: credenciales Basic Auth del panel del servidor de juego. `SERVER_URL` apunta a `http://acevo-server:8090` por la red `edge`.
+   - `SERVER_TOKEN`: token Bearer de la API del servidor de juego (mínimo 32 caracteres), el mismo valor que `API_TOKEN` en el servidor. `SERVER_URL` apunta a `http://acevo-server:8090` por la red `games`.
    - `IMAGE_TAG`: SHA de la imagen a desplegar.
    - `BACKUP_AGE_RECIPIENT`: clave pública age (ver «Backups de PostgreSQL»). `BACKUP_TIME` (por defecto `04:30`) y `BACKUP_RCLONE_REMOTE` (vacío: solo copia local) son opcionales.
    Sin las variables obligatorias el contenedor se niega a arrancar: `php artisan env:check` (lo ejecuta el entrypoint) imprime cada variable que falta y sale con error.

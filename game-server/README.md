@@ -4,15 +4,16 @@ Servidor dedicado de Assetto Corsa EVO en Docker. Usa el proyecto comunitario [z
 
 ## Dónde corre
 
-VPS compartido con otras webs detrás del mismo Caddy. Panel web en https://acevo.<DOMINIO>.
+VPS compartido con otras webs. El panel del servidor no se publica: solo lo alcanza la web por la red Docker privada `games`, y su API exige token.
+
+La imagen se llama `ghcr.io/jose-ps/proton-game-server` y parte de zino1337/acevo-server.
 
 ## Estructura
 
 ```
 (rutas relativas a game-server/)
-deploy/server/docker-compose.override.yml   override del compose upstream (límites, puertos, red edge)
+deploy/server/docker-compose.override.yml   override del compose upstream (imagen, límites, puertos, red games)
 deploy/server/.env.example                  variables del servidor, con marcadores en lugar de secretos
-deploy/sites/acevo.caddy                    fragmento del Caddy compartido (/opt/edge/sites/ en el VPS)
 docs/instalacion.md                         cómo se montó
 docs/operacion.md                           uso diario, mediciones, pendientes y desinstalación
 ```
