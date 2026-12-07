@@ -41,10 +41,10 @@ test('the home page shares the locale, common groups and its own groups only', f
     expect($props['translations']['ui.theme'])->toBe('Switch theme');
     expect($props['translations'])->not->toHaveKey('hero.h1');
     expect(array_keys($props['translations']))->each->toMatch('/^(nav|foot|login|ui)\./');
-    expect($props['pageTranslations']['hero.kicker'])->toBe('Assetto Corsa EVO community');
+    expect($props['pageTranslations']['hero.kicker'])->toBe('Assetto Corsa EVO and Assetto Corsa Competizione community');
     expect($props['pageTranslations'])->not->toHaveKey('nav.home');
     expect($props['pageTranslations'])->not->toHaveKey('props.title');
-    expect(array_keys($props['pageTranslations']))->each->toMatch('/^(hero|status|week|strip|cal|lb|res|donate)\./');
+    expect(array_keys($props['pageTranslations']))->each->toMatch('/^(hero|status|week|cal|lb|donate|game|props\.group)\./');
 });
 
 test('two consecutive requests in different languages are not mixed', function () {

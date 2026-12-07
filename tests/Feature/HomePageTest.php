@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 use App\Actions\Servers\PollServer;
+use App\Enums\AccCarClass;
+use App\Enums\Game;
 use App\Enums\WeekStatus;
 use App\Integration\Server\Log\SessionType;
+use App\Models\BestLap;
 use App\Models\Car;
 use App\Models\Driver;
 use App\Models\ScheduleSegment;
@@ -47,16 +50,17 @@ function configuredServer(int $maxPlayers = 24, int $pitSlots = 24, ?CarbonImmut
 
 function homeProps(): array
 {
-    return test()->get(route('es.home'))->assertOk()->inertiaProps();
+    return test()->get(route('es.game', 'evo'))->assertOk()->inertiaProps();
 }
 
-test('the home page renders its component with the headline and every section title', function () {
-    $response = $this->withHeader('Accept-Language', 'es')->get(route('es.home'));
+test('the game page renders its component with every section title', function () {
+    Server::factory()->create(['is_active' => true]);
 
-    $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('welcome'));
+    $response = $this->get(route('es.game', 'evo'));
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('game'));
 
     expect($response->inertiaProps()['pageTranslations'])->toMatchArray([
-        'hero.h1' => 'Corre limpio, sé más rápido.',
         'week.title' => 'Esta semana',
         'strip.title' => 'Semana de carreras',
         'lb.title' => 'Mejores vueltas',
@@ -297,18 +301,9 @@ test('without any race window this week or next there is no countdown', function
 
 test('the zone comes from the start of the week', function () {
     homeTravel('2026-10-21 12:00:00');
+    Server::factory()->create(['is_active' => true]);
 
     expect(homeProps()['week']['zone'])->toBe('CEST');
-});
-
-test('the home page works without any server', function () {
-    homeTravel('2026-11-04 12:00:00');
-
-    $status = homeProps()['status'];
-
-    expect($status['status'])->toBe('unavailable')
-        ->and($status['ingameName'])->toBeNull()
-        ->and($status['maxPlayers'])->toBeNull();
 });
 
 test('a failing panel shows the server as unavailable and not offline', function () {
@@ -329,7 +324,7 @@ test('a failing panel shows the server as unavailable and not offline', function
 test('the home page exposes the best laps and the last race day with 20 rows each', function () {
     $this->seed(DemoStatsSeeder::class);
 
-    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('es.game', 'evo'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->has('bestLaps.rows', 20)
         ->where('bestLaps.rows.0.position', 1)
         ->where('bestLaps.rows.0.gapMs', null)
@@ -348,14 +343,14 @@ test('the second best laps page starts at position 21 and the filters are honour
     $trackId = $props['bestLaps']['options']['tracks'][0]['id'];
     $carId = $props['bestLaps']['options']['cars'][0]['id'];
 
-    $this->get(route('home', ['lb_page' => 2]))
+    $this->get(route('game', ['game' => 'evo', 'lb_page' => 2]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('bestLaps.rows.0.position', 21)
             ->where('bestLaps.pagination.currentPage', 2)
             ->where('bestLaps.selected.trackId', null));
 
-    $this->get(route('home', ['lb_track' => $trackId, 'lb_car' => $carId]))
+    $this->get(route('game', ['game' => 'evo', 'lb_track' => $trackId, 'lb_car' => $carId]))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('bestLaps.selected.trackId', $trackId)
@@ -366,7 +361,7 @@ test('the second best laps page starts at position 21 and the filters are honour
 test('a partial reload of one table does not resolve the other', function () {
     $this->seed(DemoStatsSeeder::class);
 
-    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+    $this->get(route('es.game', 'evo'))->assertOk()->assertInertia(fn (Assert $page) => $page
         ->reloadOnly('bestLaps', fn (Assert $reload) => $reload
             ->has('bestLaps.rows', 20)
             ->missing('lastRaceDay'))
@@ -378,7 +373,7 @@ test('a partial reload of one table does not resolve the other', function () {
 test('the home response never contains a steam id', function () {
     $this->seed(DemoStatsSeeder::class);
 
-    $content = $this->get(route('home', ['lb_page' => 2, 'res_page' => 2]))->assertOk()->getContent();
+    $content = $this->get(route('game', ['game' => 'evo', 'lb_page' => 2, 'res_page' => 2]))->assertOk()->getContent();
 
     $steamIds = Driver::query()->pluck('steam_id');
 
@@ -387,4 +382,103 @@ test('the home response never contains a steam id', function () {
     foreach ($steamIds as $steamId) {
         expect($content)->not->toContain((string) $steamId);
     }
+});
+
+function summaryTrack(string $display, Game $game): Track
+{
+    return Track::factory()->create(['display' => $display, 'game' => $game]);
+}
+
+function summaryLap(Track $track, Car $car, string $lastName, int $lapMs): void
+{
+    BestLap::factory()->create([
+        'track_id' => $track->id,
+        'car_id' => $car->id,
+        'driver_id' => Driver::factory()->create(['last_name' => $lastName])->id,
+        'lap_ms' => $lapMs,
+    ]);
+}
+
+test('the common home page lists a block per game with an active server, EVO first', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Acc]);
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+
+    $response = $this->get(route('es.home'));
+
+    $response->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('welcome')
+        ->has('games', 2)
+        ->where('games.0.game', 'evo')
+        ->where('games.1.game', 'acc')
+        ->has('games.0.status')
+        ->missing('bestLaps')
+        ->missing('lastRaceDay'));
+});
+
+test('a game without an active server has no block on the common home page', function () {
+    homeTravel('2026-11-04 12:00:00');
+    Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    Server::factory()->create(['is_active' => false, 'game' => Game::Acc]);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('games', 1)
+        ->where('games.0.game', 'evo'));
+});
+
+test('the common home page works without any server', function () {
+    homeTravel('2026-11-04 12:00:00');
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('games', 0));
+});
+
+test('the EVO block shows the top 3 laps of the week track with any car', function () {
+    homeTravel('2026-11-04 12:00:00');
+    $server = Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    $track = summaryTrack('Imola GP', Game::Evo);
+    $other = summaryTrack('Monza', Game::Evo);
+    Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create(['track_id' => $track->id]);
+    $ferrari = Car::factory()->create();
+    $porsche = Car::factory()->create();
+
+    summaryLap($track, $ferrari, 'Cuarto', 93_000);
+    summaryLap($track, $porsche, 'Primero', 90_000);
+    summaryLap($track, $ferrari, 'Segundo', 91_000);
+    summaryLap($track, $porsche, 'Tercero', 92_000);
+    summaryLap($other, $ferrari, 'Ajeno', 80_000);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('games.0.topLaps', 3)
+        ->where('games.0.topLaps.0.driver', 'Primero')
+        ->where('games.0.topLaps.0.lapMs', 90_000)
+        ->where('games.0.topLaps.2.driver', 'Tercero'));
+});
+
+test('the ACC block shows the top 3 laps of the week track and category only', function () {
+    homeTravel('2026-11-04 12:00:00');
+    $server = Server::factory()->create(['is_active' => true, 'game' => Game::Acc]);
+    $track = summaryTrack('Monza', Game::Acc);
+    Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create(['track_id' => $track->id, 'category' => AccCarClass::Gt3]);
+    $gt3 = Car::factory()->acc(1)->create(['category' => 'GT3']);
+    $gt4 = Car::factory()->acc(2)->create(['category' => 'GT4']);
+
+    summaryLap($track, $gt4, 'Gt4Rapido', 80_000);
+    summaryLap($track, $gt3, 'Gt3Uno', 90_000);
+    summaryLap($track, $gt3, 'Gt3Dos', 91_000);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('games.0.topLaps', 2)
+        ->where('games.0.topLaps.0.driver', 'Gt3Uno')
+        ->where('games.0.topLaps.1.driver', 'Gt3Dos')
+        ->where('games.0.week.configuration.category', 'GT3'));
+});
+
+test('a week track without laps shows an empty top instead of the laps of other tracks', function () {
+    homeTravel('2026-11-04 12:00:00');
+    $server = Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    $track = summaryTrack('Imola GP', Game::Evo);
+    Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create(['track_id' => $track->id]);
+    summaryLap(summaryTrack('Monza', Game::Evo), Car::factory()->create(), 'Ajeno', 80_000);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('games.0.topLaps', 0));
 });

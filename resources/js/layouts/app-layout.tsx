@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { CalendarDays, Home, Vote } from 'lucide-react';
+import { CalendarDays, Car, Flag, Home, Vote } from 'lucide-react';
 import { useEffect } from 'react';
 import type { ComponentType, ReactNode } from 'react';
 import { AccountMenu } from '@/components/account-menu';
@@ -16,15 +16,27 @@ import { useT } from '@/hooks/use-t';
 import { zoneAbbreviation } from '@/lib/datetime';
 import { cn } from '@/lib/utils';
 import type { Auth } from '@/types/auth';
+import type { GameKey } from '@/types/proposals';
 
 type NavItem = {
     key: string;
     label: string;
     href: string;
     icon: ComponentType<{ className?: string }>;
+    section?: boolean;
 };
 
 const pathOf = (url: string): string => url.split(/[?#]/)[0];
+
+const GAME_PATH = /^(?:\/es)?\/(evo|acc)(?:\/|$)/;
+
+const gameOf = (path: string): GameKey | null =>
+    (GAME_PATH.exec(path)?.[1] as GameKey | undefined) ?? null;
+
+const isActive = (path: string, item: NavItem): boolean =>
+    item.section
+        ? path === item.href || path.startsWith(`${item.href}/`)
+        : path === item.href;
 
 const SOCIAL_NETWORKS: SocialKey[] = [
     'discord',
@@ -36,23 +48,85 @@ const SOCIAL_NETWORKS: SocialKey[] = [
 
 function useNavItems(): NavItem[] {
     const t = useT();
-    const { home, calendar, proposals } = usePublicRoutes();
+    const { home, game } = usePublicRoutes();
 
     return [
         { key: 'home', label: t('nav.home'), href: home().url, icon: Home },
         {
+            key: 'evo',
+            label: t('nav.evo'),
+            href: game('evo').url,
+            icon: Car,
+            section: true,
+        },
+        {
+            key: 'acc',
+            label: t('nav.acc'),
+            href: game('acc').url,
+            icon: Flag,
+            section: true,
+        },
+    ];
+}
+
+function useGameItems(current: GameKey): NavItem[] {
+    const t = useT();
+    const { game, calendar, proposals } = usePublicRoutes();
+
+    return [
+        {
+            key: 'game',
+            label: t('nav.gameHome'),
+            href: game(current).url,
+            icon: Home,
+        },
+        {
             key: 'calendar',
             label: t('nav.calendar'),
-            href: calendar('evo').url,
+            href: calendar(current).url,
             icon: CalendarDays,
+            section: true,
         },
         {
             key: 'proposals',
-            label: t('nav.proposals'),
-            href: proposals('evo').url,
+            label: t('nav.vote'),
+            href: proposals(current).url,
             icon: Vote,
+            section: true,
         },
     ];
+}
+
+function GameSubnav({ game }: { game: GameKey }) {
+    const t = useT();
+    const items = useGameItems(game);
+    const path = pathOf(usePage().url);
+
+    return (
+        <nav
+            aria-label={t('nav.game')}
+            className="mb-8 flex items-center gap-1 overflow-x-auto border-b border-border pb-2"
+        >
+            <span className="mr-2 text-sm font-semibold whitespace-nowrap text-muted">
+                {t(`game.${game}`)}
+            </span>
+            {items.map((item) => (
+                <Link
+                    key={item.key}
+                    href={item.href}
+                    aria-current={isActive(path, item) ? 'page' : undefined}
+                    className={cn(
+                        'inline-flex min-h-11 items-center rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-fg',
+                        isActive(path, item)
+                            ? 'bg-surface-2 text-fg'
+                            : 'text-muted',
+                    )}
+                >
+                    {item.label}
+                </Link>
+            ))}
+        </nav>
+    );
 }
 
 function Header({ items, user }: { items: NavItem[]; user: Auth['user'] }) {
@@ -82,15 +156,15 @@ function Header({ items, user }: { items: NavItem[]; user: Auth['user'] }) {
                             key={item.key}
                             href={item.href}
                             aria-current={
-                                path === item.href ? 'page' : undefined
+                                isActive(path, item) ? 'page' : undefined
                             }
                             className={cn(
                                 'relative inline-flex min-h-11 items-center rounded-sm px-3.5 text-[15px] leading-none font-semibold transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-fg',
-                                path === item.href ? 'text-fg' : 'text-muted',
+                                isActive(path, item) ? 'text-fg' : 'text-muted',
                             )}
                         >
                             {item.label}
-                            {path === item.href ? (
+                            {isActive(path, item) ? (
                                 <span
                                     aria-hidden="true"
                                     className="absolute inset-x-3.5 bottom-1 h-0.5 rounded-sm bg-primary"
@@ -126,14 +200,14 @@ function BottomBar({ items, user }: { items: NavItem[]; user: Auth['user'] }) {
                         <Link
                             href={item.href}
                             aria-current={
-                                path === item.href ? 'page' : undefined
+                                isActive(path, item) ? 'page' : undefined
                             }
                             className={cn(
                                 'relative flex min-h-[58px] w-full flex-col items-center justify-center gap-1 text-xs leading-none font-semibold',
-                                path === item.href ? 'text-fg' : 'text-muted',
+                                isActive(path, item) ? 'text-fg' : 'text-muted',
                             )}
                         >
-                            {path === item.href ? (
+                            {isActive(path, item) ? (
                                 <span
                                     aria-hidden="true"
                                     className="absolute inset-x-[28%] top-0 h-0.5 rounded-b-sm bg-primary"
@@ -175,6 +249,7 @@ function Footer() {
 export default function AppLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<{ auth: Auth; locale: string }>();
     const items = useNavItems();
+    const currentGame = gameOf(pathOf(url));
     const t = useT();
 
     useFlashToast();
@@ -198,6 +273,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                 className="mx-auto min-h-[70vh] w-full max-w-page pt-7 safe-x pb-12 focus:outline-none md:pt-10 md:pb-18"
             >
                 <div key={pathOf(url)} className="animate-enter">
+                    {currentGame === null ? null : (
+                        <GameSubnav game={currentGame} />
+                    )}
                     {children}
                 </div>
             </main>

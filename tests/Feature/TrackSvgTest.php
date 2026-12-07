@@ -104,7 +104,7 @@ function homeWithTrack(array $trackAttributes): Server
 test('the home page passes the sanitised svg and its attribution', function () {
     homeWithTrack(['svg_slug' => 'fixture-valid']);
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page
+    $this->get('/evo')->assertInertia(fn (Assert $page) => $page
         ->where('trackSvg.markup', fn (string $markup) => str_starts_with($markup, '<svg') && ! str_contains($markup, '<script'))
         ->where('trackSvg.attribution', 'Fixture de prueba, no es un circuito real'));
 });
@@ -112,7 +112,7 @@ test('the home page passes the sanitised svg and its attribution', function () {
 test('a track without slug or with a missing file has no svg', function (?string $slug) {
     homeWithTrack(['svg_slug' => $slug]);
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page->where('trackSvg', null));
+    $this->get('/evo')->assertInertia(fn (Assert $page) => $page->where('trackSvg', null));
 })->with([
     'no slug' => null,
     'missing file' => 'does-not-exist',
@@ -121,7 +121,7 @@ test('a track without slug or with a missing file has no svg', function (?string
 test('an unsafe svg exposes only the cleaned markup', function () {
     homeWithTrack(['svg_slug' => 'evil-script']);
 
-    $this->get('/')->assertInertia(fn (Assert $page) => $page
+    $this->get('/evo')->assertInertia(fn (Assert $page) => $page
         ->where('trackSvg.markup', fn (string $markup) => ! str_contains($markup, 'script'))
         ->where('trackSvg.attribution', null));
 });

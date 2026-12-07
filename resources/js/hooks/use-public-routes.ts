@@ -18,6 +18,7 @@ type GameRouteSource = (
 
 type PublicRoutes = {
     home: typeof english.home;
+    game: GameRoute;
     calendar: GameRoute;
     proposals: GameRoute;
     proposalsCreate: GameRoute;
@@ -26,6 +27,7 @@ type PublicRoutes = {
 
 type LocaleRoutes = {
     home: typeof english.home;
+    game: GameRouteSource;
     calendar: GameRouteSource;
     proposals: GameRouteSource;
     proposalsCreate: GameRouteSource;
@@ -35,6 +37,7 @@ type LocaleRoutes = {
 const ROUTES: Record<string, LocaleRoutes> = {
     es: {
         home: spanish.home,
+        game: spanish.game,
         calendar: spanish.calendar,
         proposals: spanish.proposals,
         proposalsCreate: spanishProposals.create,
@@ -42,6 +45,7 @@ const ROUTES: Record<string, LocaleRoutes> = {
     },
     en: {
         home: english.home,
+        game: english.game,
         calendar: english.calendar,
         proposals: english.proposals,
         proposalsCreate: englishProposals.create,
@@ -60,6 +64,7 @@ export function usePublicRoutes(): PublicRoutes {
     return {
         home: routes.home,
         donate: routes.donate,
+        game: (game, options) => routes.game(game ?? current, options),
         calendar: (game, options) => routes.calendar(game ?? current, options),
         proposals: (game, options) =>
             routes.proposals(game ?? current, options),
