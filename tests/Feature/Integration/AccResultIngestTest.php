@@ -153,7 +153,7 @@ test('a practice file stores its session and the timed laps with their driver, c
         ->and($laps->last()->recorded_at->toIso8601String())->toBe('2026-12-07T18:30:00+00:00')
         ->and($laps->first()->recorded_at->toIso8601String())->toBe('2026-12-07T18:26:16+00:00')
         ->and(Lap::query()->whereNull('car_id')->count())->toBe(1)
-        ->and(BestLap::query()->count())->toBe(0);
+        ->and(BestLap::query()->sole()->only(['track_id', 'car_id', 'lap_ms']))->toBe(['track_id' => $this->monza->id, 'car_id' => $this->huracan->id, 'lap_ms' => 108500]);
 });
 
 test('a race file stores the results in leaderboard order and skips cars without laps', function () {
@@ -218,12 +218,15 @@ test('the acc result files are reprocessed from the given date on a backfill', f
         ->and(ServerSession::query()->sole()->type)->toBe(SessionType::Race);
 });
 
-test('acc laps and races stay out of the evo best laps and last race day', function () {
+test('acc laps feed the best laps but stay out of the evo rebuild and last race day', function () {
     ingestAcc($this->acc, [practiceLine(), raceLine()]);
     ServerSession::query()->update(['cycle_index' => 0]);
+    $recorded = BestLap::query()->orderBy('id')->get(['track_id', 'car_id', 'driver_id', 'lap_ms'])->toArray();
 
-    expect(app(RebuildBestLaps::class)->handle())->toBe(0)
-        ->and(BestLap::query()->count())->toBe(0)
+    expect($recorded)->not->toBeEmpty()
+        ->and(array_unique(array_column($recorded, 'track_id')))->toBe([$this->monza->id])
+        ->and(app(RebuildBestLaps::class)->handle())->toBe(0)
+        ->and(BestLap::query()->orderBy('id')->get(['track_id', 'car_id', 'driver_id', 'lap_ms'])->toArray())->toBe($recorded)
         ->and(app(HomeStats::class)->lastRaceDay(null, null)['heats'])->toBe([]);
 });
 

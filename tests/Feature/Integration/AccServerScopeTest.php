@@ -65,12 +65,12 @@ test('the evo proposal lists never offer acc circuits', function () {
         ->and(Track::query()->proposable()->pluck('id')->all())->toBe([$evo->id]);
 });
 
-test('reconcile skips the acc server while weeks and poll reach it', function () {
+test('reconcile, weeks and poll reach the acc server', function () {
     accFake();
     activeAccServer();
     $evo = Server::factory()->create(['is_active' => true]);
 
-    $this->artisan('servers:reconcile')->doesntExpectOutputToContain('acc:')->assertSuccessful();
+    $this->artisan('servers:reconcile')->expectsOutput('acc: paused')->assertSuccessful();
     $this->artisan('weeks:ensure')->assertSuccessful();
 
     Http::assertNothingSent();

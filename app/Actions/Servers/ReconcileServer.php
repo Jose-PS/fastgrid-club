@@ -8,10 +8,10 @@ use App\Actions\Integration\RecordIntegrationFailure;
 use App\Actions\Integration\RecordIntegrationSuccess;
 use App\Actions\Weeks\ResolveWeek;
 use App\Enums\ConfigApplicationStatus;
+use App\Enums\Game;
 use App\Enums\IntegrationEventType;
 use App\Enums\ReconcileResult;
 use App\Enums\ServerStatus;
-use App\Integration\Server\Data\ConfigPlan;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\ConfigApplication;
@@ -41,8 +41,8 @@ class ReconcileServer
     public function __construct(
         private readonly WeekCalendar $calendar,
         private readonly ResolveWeek $resolveWeek,
-        private readonly BuildConfigPlan $buildPlan,
-        private readonly ApplyServerConfig $applyConfig,
+        private readonly EvoReconcilePlanner $evoPlanner,
+        private readonly AccReconcilePlanner $accPlanner,
         private readonly ServerDriverManager $drivers,
         private readonly ServerSnapshot $snapshots,
         private readonly RecordIntegrationFailure $recordFailure,
@@ -74,10 +74,11 @@ class ReconcileServer
     {
         $this->resolveWeek->due($now, $server->id);
 
+        $planner = $this->plannerFor($server);
         $override = $this->activeOverride($server, $now);
 
         if ($override !== null) {
-            return $this->converge($server, $override->configPlan(), $override->week, $override->blockKey(), $now, $force);
+            return $this->converge($server, $planner->forOverride($server, $override), $override->week, $override->blockKey(), $now, $force);
         }
 
         $window = $this->calendar->scheduleWindowAt($server, $now);
@@ -87,7 +88,7 @@ class ReconcileServer
         }
 
         $week = $this->weekFor($server, $window);
-        $plan = $this->buildPlan->handle($server, $week, $window);
+        $plan = $planner->forWindow($server, $week, $window);
 
         if ($plan === null) {
             return ReconcileResult::NoConfig;
@@ -96,10 +97,18 @@ class ReconcileServer
         return $this->converge($server, $plan, $week, $window->key, $now, $force);
     }
 
-    private function converge(Server $server, ConfigPlan $plan, ?Week $week, string $blockKey, CarbonImmutable $now, bool $force): ReconcileResult
+    private function plannerFor(Server $server): ReconcilePlanner
+    {
+        return match ($server->game) {
+            Game::Evo => $this->evoPlanner,
+            Game::Acc => $this->accPlanner,
+        };
+    }
+
+    private function converge(Server $server, ReconcilePlan $plan, ?Week $week, string $blockKey, CarbonImmutable $now, bool $force): ReconcileResult
     {
         if (! $force) {
-            $desired = $this->normalize($this->applyConfig->snapshotFor($server, $plan));
+            $desired = $this->normalize($plan->snapshot());
             $lastOk = $this->lastOk($server);
 
             if ($lastOk !== null && $this->isLatest($server, $lastOk) && $this->hasOkFor($server, $blockKey) && $this->normalize($lastOk->snapshot) === $desired) {
@@ -111,7 +120,7 @@ class ReconcileServer
             }
         }
 
-        $application = $this->applyConfig->handle($server, $plan, $week, $blockKey, $plan->mode);
+        $application = $plan->apply($week, $blockKey);
 
         return $application->status === ConfigApplicationStatus::Ok ? ReconcileResult::Applied : ReconcileResult::Failed;
     }

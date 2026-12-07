@@ -1,4 +1,4 @@
-import { useForm, usePage } from '@inertiajs/react';
+import { router, useForm, usePage } from '@inertiajs/react';
 import { Plus, TriangleAlert, Trash2, Zap } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -13,6 +13,7 @@ import {
     Field,
     NumberField,
     PasswordField,
+    checkboxClass,
 } from '@/components/admin/server-override/fields';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +28,7 @@ import {
     countAccErrorsByTab,
     isAccServerOpen,
     newAccSession,
+    toAccPayload,
 } from '@/lib/acc-override-form';
 import type {
     AccFormSource,
@@ -35,13 +37,23 @@ import type {
     AccTabId,
 } from '@/lib/acc-override-form';
 import { formatDateTime } from '@/lib/datetime';
+import { madridNow } from '@/lib/server-override-form';
 import { buildTabUrl, readTabFromUrl, resolveTabId } from '@/lib/tab-query';
-import { store } from '@/routes/admin/override/acc';
+import { destroy, store } from '@/routes/admin/override/acc';
+
+export type AccActiveOverride = {
+    id: number;
+    created_by: string | null;
+    created_at: string | null;
+    until: string | null;
+};
 
 export type AccOverrideData = {
     server: AccServerInfo;
     form: AccFormSource & { password_set: boolean };
     configError: string | null;
+    override: AccActiveOverride | null;
+    planningPaused: boolean;
     options: {
         tracks: { token: string; display: string; is_dlc: boolean }[];
         groups: { id: string; dlc: boolean }[];
@@ -53,6 +65,7 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
     const page = usePage<{ locale: string }>();
     const { locale } = page.props;
     const form = useForm<AccOverrideForm>(accFormFrom(acc.form));
+    const [busy, setBusy] = useState(false);
     const [activeTab, setActiveTab] = useState<AccTabId>(
         () =>
             resolveTabId(
@@ -105,6 +118,7 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
             return;
         }
 
+        form.transform((current) => toAccPayload(current));
         form.post(store(acc.server.id).url, {
             preserveScroll: true,
             onError: (serverErrors) => {
@@ -118,6 +132,32 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
             },
         });
     };
+
+    const cut = (): void => {
+        const players = acc.server.players;
+        const confirmation =
+            players === null
+                ? t('admin.override.confirmCut')
+                : t('admin.override.confirmCutPlayers', { players });
+
+        if (!window.confirm(confirmation)) {
+            return;
+        }
+
+        router.delete(destroy(acc.server.id).url, {
+            preserveScroll: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+        });
+    };
+
+    const dateTime = (value: string): string =>
+        formatDateTime(new Date(value), locale, {
+            day: 'numeric',
+            month: 'short',
+        });
+
+    const disabled = form.processing || busy;
 
     const groupLabel = (id: string): string => {
         const group = acc.options.groups.find((item) => item.id === id);
@@ -402,6 +442,60 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
         </section>
     );
 
+    const durationTab = (
+        <section aria-labelledby="acc-duration" className={sectionClass}>
+            <h2 id="acc-duration" className={sectionTitleClass}>
+                {t('admin.override.sectionDuration')}
+            </h2>
+            <div
+                role="radiogroup"
+                aria-labelledby="acc-duration"
+                className="flex flex-wrap gap-x-6"
+            >
+                <label className="flex min-h-11 items-center gap-2.5 text-sm">
+                    <input
+                        type="radio"
+                        name="acc-duration"
+                        className={checkboxClass}
+                        checked={!data.until_enabled}
+                        onChange={() => set({ until_enabled: false })}
+                    />
+                    {t('admin.override.indefinite')}
+                </label>
+                <label className="flex min-h-11 items-center gap-2.5 text-sm">
+                    <input
+                        type="radio"
+                        name="acc-duration"
+                        className={checkboxClass}
+                        checked={data.until_enabled}
+                        onChange={() => set({ until_enabled: true })}
+                    />
+                    {t('admin.override.untilDate')}
+                </label>
+            </div>
+            {data.until_enabled ? (
+                <div className="max-w-xs">
+                    <Field
+                        label={t('admin.override.untilLabel')}
+                        htmlFor="acc-until"
+                        error={errors.until}
+                    >
+                        <Input
+                            id="acc-until"
+                            type="datetime-local"
+                            min={madridNow(new Date())}
+                            value={data.until}
+                            aria-invalid={errors.until ? true : undefined}
+                            onChange={(event) =>
+                                set({ until: event.target.value })
+                            }
+                        />
+                    </Field>
+                </div>
+            ) : null}
+        </section>
+    );
+
     return (
         <form
             noValidate
@@ -424,11 +518,44 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
                                 : ''}
                         </p>
                     </div>
-                    <Button type="submit" disabled={form.processing}>
+                    <Button type="submit" disabled={disabled}>
                         <Zap aria-hidden="true" />
                         {t('admin.override.apply')}
                     </Button>
                 </div>
+                {acc.override ? (
+                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-primary px-3.5 py-2 text-sm">
+                        <p>
+                            <span className="font-semibold">
+                                {t('admin.override.activeTitle')}
+                            </span>
+                            <span className="text-muted">
+                                {acc.override.created_at
+                                    ? ` · ${t('admin.override.since')} ${dateTime(acc.override.created_at)}`
+                                    : ''}
+                                {' · '}
+                                {t('admin.override.until')}{' '}
+                                {acc.override.until
+                                    ? dateTime(acc.override.until)
+                                    : t('admin.override.indefinite')}
+                            </span>
+                        </p>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            disabled={disabled}
+                            onClick={cut}
+                        >
+                            {t('admin.override.cut')}
+                        </Button>
+                    </div>
+                ) : null}
+                {acc.planningPaused ? (
+                    <p role="status" className={warningClass}>
+                        {t('admin.override.planningPaused')}
+                    </p>
+                ) : null}
                 {errors.agent ? (
                     <p role="alert" className={alertClass}>
                         {errors.agent}
@@ -467,6 +594,17 @@ export function AccOverride({ acc }: { acc: AccOverrideData }) {
                         badge: errorCounts.sessions,
                         indicatorLabel: t('admin.override.tabErrors'),
                         panel: sessionsTab,
+                    },
+                    {
+                        id: 'duration',
+                        label: t('admin.override.tabDuration'),
+                        status:
+                            data.until_enabled && data.until
+                                ? data.until.replace('T', ' ')
+                                : t('admin.override.indefinite'),
+                        badge: errorCounts.duration,
+                        indicatorLabel: t('admin.override.tabErrors'),
+                        panel: durationTab,
                     },
                 ]}
             />

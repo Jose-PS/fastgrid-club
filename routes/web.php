@@ -173,6 +173,7 @@ Route::middleware(['admin', 'auth', 'noindex', 'no-store'])
         Route::post('/override', [ServerOverrideController::class, 'store'])->middleware('throttle:admin')->name('override.store');
         Route::delete('/override', [ServerOverrideController::class, 'destroy'])->middleware('throttle:admin')->name('override.destroy');
         Route::post('/override/{server}/acc', [AccOverrideController::class, 'store'])->middleware('throttle:admin')->name('override.acc.store');
+        Route::delete('/override/{server}/acc', [AccOverrideController::class, 'destroy'])->middleware('throttle:admin')->name('override.acc.destroy');
         Route::get('/schedule', [ScheduleController::class, 'index'])->name('schedule.index');
         Route::post('/schedule', [ScheduleController::class, 'store'])->middleware('throttle:admin')->name('schedule.store');
         Route::get('/redes', [SocialPostsController::class, 'index'])->name('social.index');

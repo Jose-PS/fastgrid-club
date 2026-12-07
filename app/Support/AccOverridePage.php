@@ -10,7 +10,9 @@ use App\Integration\Server\AccServerDriver;
 use App\Integration\Server\Data\AccConfig;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\Server;
+use App\Models\ServerOverride;
 use App\Models\Track;
+use Carbon\CarbonImmutable;
 use Throwable;
 
 final class AccOverridePage
@@ -43,7 +45,33 @@ final class AccOverridePage
             'server' => $this->status->handle($server),
             'form' => $this->form($server, $config, $tracks),
             'configError' => $driver === null || $failed ? __('admin.accOverride.agentUnavailable') : null,
+            'override' => $this->activeOverride($server),
+            'planningPaused' => $server->planning_paused,
             'options' => ['tracks' => $tracks, 'groups' => $groups],
+        ];
+    }
+
+    /**
+     * @return array{id: int, created_by: string|null, created_at: string|null, until: string|null}|null
+     */
+    private function activeOverride(Server $server): ?array
+    {
+        $override = ServerOverride::query()
+            ->where('server_id', $server->id)
+            ->active(CarbonImmutable::now())
+            ->with('creator:id,name')
+            ->orderByDesc('id')
+            ->first();
+
+        if ($override === null) {
+            return null;
+        }
+
+        return [
+            'id' => $override->id,
+            'created_by' => $override->creator?->name,
+            'created_at' => $override->created_at?->toIso8601String(),
+            'until' => $override->until?->toIso8601String(),
         ];
     }
 

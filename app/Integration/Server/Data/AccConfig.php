@@ -87,6 +87,35 @@ final readonly class AccConfig
         ];
     }
 
+    public function withPassword(#[\SensitiveParameter] string $password): self
+    {
+        return new self(
+            $this->serverName,
+            $password,
+            $this->track,
+            $this->carGroup,
+            $this->maxCarSlots,
+            $this->ambientTemp,
+            $this->cloudLevel,
+            $this->rain,
+            $this->weatherRandomness,
+            $this->preRaceWaitingTimeSeconds,
+            $this->sessionOverTimeSeconds,
+            $this->sessions,
+        );
+    }
+
+    public function hasSession(AccSessionType $type): bool
+    {
+        foreach ($this->sessions as $session) {
+            if ($session->sessionType === $type) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * @return array<string, mixed>
      */

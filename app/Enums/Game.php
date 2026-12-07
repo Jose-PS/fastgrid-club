@@ -20,7 +20,9 @@ enum Game: string
 
     public function hasWeeklyPlan(): bool
     {
-        return $this === self::Evo;
+        return match ($this) {
+            self::Evo, self::Acc => true,
+        };
     }
 
     public function ingestsLogs(): bool

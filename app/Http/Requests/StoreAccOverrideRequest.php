@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Actions\Servers\ApplyServerOverride;
 use App\Enums\AccCarClass;
 use App\Enums\AccSessionType;
 use App\Enums\Game;
@@ -47,6 +48,7 @@ class StoreAccOverrideRequest extends FormRequest
             'sessions.*.time_multiplier' => ['required', 'integer', 'between:0,24'],
             'sessions.*.session_type' => ['required', Rule::enum(AccSessionType::class)],
             'sessions.*.session_duration_minutes' => ['required', 'integer', 'between:1,1440'],
+            'until' => ['nullable', 'date_format:'.ApplyServerOverride::UNTIL_FORMAT],
         ];
     }
 

@@ -224,3 +224,29 @@ it('syncs the acc circuits from the catalog tab', function () {
     $this->actingAs($this->admin)->get(route('admin.catalog.index', ['server' => 'acc']))
         ->assertInertia(fn (Assert $page) => $page->where('acc.tracks.0.token', 'kyalami')->missing('tracks'));
 });
+
+it('rejects an until that is malformed or not in the future', function (string $until) {
+    accFake();
+
+    postAcc($this, accPayload(['until' => $until]))->assertSessionHasErrors('until');
+
+    expect(ServerOverride::query()->count())->toBe(0);
+    Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/server/apply'));
+})->with([
+    'malformed' => ['10/11/2026 19:00'],
+    'in the past' => [now('Europe/Madrid')->subMinute()->format('Y-m-d\TH:i')],
+]);
+
+it('stores the until and cutting the override ends it', function () {
+    accFake();
+    $until = now('Europe/Madrid')->addDay()->startOfMinute();
+
+    postAcc($this, accPayload(['until' => $until->format('Y-m-d\TH:i')]))->assertSessionHasNoErrors();
+
+    expect(ServerOverride::query()->sole()->until?->equalTo($until))->toBeTrue();
+
+    $this->actingAs($this->admin)->delete(route('admin.override.acc.destroy', $this->acc))
+        ->assertRedirect(route('admin.override.show', ['server' => 'acc']));
+
+    expect(ServerOverride::query()->sole()->ended_at)->not->toBeNull();
+});

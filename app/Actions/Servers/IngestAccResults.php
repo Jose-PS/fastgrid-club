@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Servers;
 
 use App\Actions\Stats\LogResults;
+use App\Actions\Stats\RecordBestLaps;
 use App\Enums\Game;
 use App\Enums\ResultSource;
 use App\Integration\Server\Log\AccResultParser;
@@ -27,6 +28,7 @@ class IngestAccResults
     public function __construct(
         private readonly AccResultParser $parser,
         private readonly RecordDrivers $recordDrivers,
+        private readonly RecordBestLaps $recordBestLaps,
     ) {}
 
     public function endedAt(string $line): ?CarbonImmutable
@@ -77,6 +79,7 @@ class IngestAccResults
         );
 
         $rows = [];
+        $countable = [];
 
         foreach ($result->laps as $lap) {
             $rows[] = [
@@ -93,8 +96,20 @@ class IngestAccResults
             ];
         }
 
+        foreach ($rows as $row) {
+            if ($row['car_id'] !== null && $row['is_valid'] !== false) {
+                $countable[] = $row['source_hash'];
+            }
+        }
+
         foreach (array_chunk($rows, self::INSERT_CHUNK) as $chunk) {
             Lap::query()->insertOrIgnore($chunk);
+        }
+
+        foreach (array_chunk($countable, self::INSERT_CHUNK) as $hashes) {
+            $this->recordBestLaps->handle(
+                Lap::query()->where('server_id', $server->id)->whereIn('source_hash', $hashes)->get(),
+            );
         }
 
         if ($result->type === SessionType::Race) {

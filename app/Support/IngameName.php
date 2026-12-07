@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\AccCarClass;
 use App\Models\Server;
 use App\Models\Week;
 
@@ -31,6 +32,10 @@ final class IngameName
 
     private function label(Week $week): ?string
     {
+        if ($week->category !== null) {
+            return $week->category === AccCarClass::FreeForAll ? 'Multiclass' : $week->category->value;
+        }
+
         $cars = $week->cars;
 
         if ($cars->isEmpty()) {

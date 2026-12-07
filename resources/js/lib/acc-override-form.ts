@@ -22,6 +22,15 @@ export type AccOverrideForm = {
     pre_race_waiting_time_seconds: string;
     session_over_time_seconds: string;
     sessions: AccSessionForm[];
+    until_enabled: boolean;
+    until: string;
+};
+
+export type AccOverridePayload = Omit<
+    AccOverrideForm,
+    'until_enabled' | 'until'
+> & {
+    until: string | null;
 };
 
 export type AccFormSource = {
@@ -47,9 +56,14 @@ export type AccFormSource = {
     }[];
 };
 
-export type AccTabId = 'server' | 'weather' | 'sessions';
+export type AccTabId = 'server' | 'weather' | 'sessions' | 'duration';
 
-export const accTabIds: AccTabId[] = ['server', 'weather', 'sessions'];
+export const accTabIds: AccTabId[] = [
+    'server',
+    'weather',
+    'sessions',
+    'duration',
+];
 
 export const accMaxSessions = 10;
 
@@ -78,7 +92,15 @@ export function accFormFrom(source: AccFormSource): AccOverrideForm {
             session_type: session.session_type,
             session_duration_minutes: String(session.session_duration_minutes),
         })),
+        until_enabled: false,
+        until: '',
     };
+}
+
+export function toAccPayload(form: AccOverrideForm): AccOverridePayload {
+    const { until_enabled: untilEnabled, until, ...rest } = form;
+
+    return { ...rest, until: untilEnabled && until !== '' ? until : null };
 }
 
 export function newAccSession(): AccSessionForm {
@@ -112,6 +134,10 @@ export function accTabForError(key: string): AccTabId {
         return 'weather';
     }
 
+    if (key === 'until') {
+        return 'duration';
+    }
+
     return 'sessions';
 }
 
@@ -120,6 +146,7 @@ export function countAccErrorsByTab(keys: string[]): Record<AccTabId, number> {
         server: 0,
         weather: 0,
         sessions: 0,
+        duration: 0,
     };
 
     keys.filter((key) => key !== 'agent').forEach((key) => {
