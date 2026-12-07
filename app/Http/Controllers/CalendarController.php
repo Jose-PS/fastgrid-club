@@ -31,7 +31,7 @@ class CalendarController extends Controller
             ->get();
 
         return Inertia::render('calendar', [
-            'pageTranslations' => $translations->forGroups(['cal', 'strip', 'week', 'game', "meta.{$game->value}", 'props.group']),
+            'pageTranslations' => $translations->forGroups(['cal', 'strip', 'week', 'game', "meta.{$game->value}", 'props']),
             'game' => $game->value,
             'serverNow' => $this->iso($calendar, $now),
             'weeks' => [

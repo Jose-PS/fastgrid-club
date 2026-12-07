@@ -238,3 +238,11 @@ test('an active current week without configuration is announced as to be announc
         ->and($current['configuration'])->toBeNull()
         ->and(calendarPageTranslations())->toHaveKeys(['cal.tba', 'cal.pendingCfg']);
 });
+
+test('the ACC calendar page receives the category translation its week configuration renders', function () {
+    Server::factory()->acc()->create();
+
+    $translations = test()->get(route('calendar', ['game' => 'acc']))->assertOk()->inertiaProps()['pageTranslations'];
+
+    expect($translations)->toHaveKey('props.category');
+});
