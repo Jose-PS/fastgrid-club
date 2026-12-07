@@ -1,0 +1,86 @@
+{
+  "slug": "snetterton-300",
+  "name": "Snetterton 300",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    52.45,
+    0.92,
+    52.48,
+    0.97
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4779,
+  "notes": "Layout 300 por el infield de Palmer a Williams (sin el atajo del 100); ciclo dirigido de OSM sin pitlane.",
+  "ways": [
+    145755937,
+    159636487,
+    159636494,
+    159636488,
+    161975521,
+    159636491,
+    159636496,
+    159636490,
+    159636493,
+    159636492,
+    161975520,
+    232356866,
+    232356870,
+    232356862,
+    232356869,
+    232356863,
+    232356867,
+    232356865,
+    232356868,
+    232356872,
+    159636489,
+    159636497,
+    232356871,
+    232356864
+  ],
+  "start": {
+    "way": 159636496,
+    "fraction": 0.5
+  },
+  "turns": [
+    {
+      "name": "Riches",
+      "way": 159636490
+    },
+    {
+      "name": "Montreal",
+      "way": 159636492
+    },
+    {
+      "name": "Palmer",
+      "way": 232356866
+    },
+    {
+      "name": "Agostini",
+      "way": 232356862
+    },
+    {
+      "name": "Hamilton",
+      "way": 232356863
+    },
+    {
+      "name": "Oggies",
+      "way": 232356865
+    },
+    {
+      "name": "Williams",
+      "way": 232356872
+    },
+    {
+      "name": "Brundle",
+      "way": 159636497
+    },
+    {
+      "name": "Coram",
+      "way": 159636488
+    },
+    {
+      "name": "Murrays",
+      "way": 159636491
+    }
+  ]
+}

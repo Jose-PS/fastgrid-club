@@ -1,0 +1,23 @@
+{
+  "slug": "hungaroring-gp",
+  "name": "Hungaroring GP",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    47.572,
+    19.23,
+    47.59,
+    19.26
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4381,
+  "notes": "Dos vías oneway de OSM que cierran el circuito sin pitlane. Sin etiquetas de curvas: OSM no las nombra.",
+  "ways": [
+    231328650,
+    1333262244
+  ],
+  "start": {
+    "way": 1333262244,
+    "fraction": 0.6
+  },
+  "turns": []
+}

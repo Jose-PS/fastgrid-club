@@ -1,0 +1,68 @@
+{
+  "slug": "zolder-gp",
+  "name": "Zolder GP",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    50.98,
+    5.25,
+    51.0,
+    5.29
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4011,
+  "notes": "Ciclo dirigido completo de OSM sin pitlane; sentido fijado con los oneway.",
+  "ways": [
+    43014732,
+    444633113,
+    444633112,
+    400001985,
+    400001986,
+    399996022,
+    399996023,
+    399996024,
+    444633115,
+    399996025,
+    399996021,
+    444633114,
+    399996026,
+    399996027,
+    399996028,
+    399996029,
+    399996030,
+    399996031,
+    400001988,
+    444633116,
+    399996032,
+    400001987
+  ],
+  "start": {
+    "way": 399996026,
+    "fraction": 0.7
+  },
+  "turns": [
+    {
+      "name": "Eerste Linkse",
+      "way": 399996027
+    },
+    {
+      "name": "Kanaalbocht",
+      "way": 399996029
+    },
+    {
+      "name": "Lucien Bianchi",
+      "way": 399996030
+    },
+    {
+      "name": "Terlamen",
+      "way": 400001986
+    },
+    {
+      "name": "Bolderberg",
+      "way": 399996023
+    },
+    {
+      "name": "Sterrenwacht",
+      "way": 399996028
+    }
+  ]
+}

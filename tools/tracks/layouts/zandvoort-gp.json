@@ -1,0 +1,78 @@
+{
+  "slug": "zandvoort-gp",
+  "name": "Zandvoort GP",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    52.38,
+    4.525,
+    52.4,
+    4.555
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4259,
+  "notes": "Trazado actual con el peraltado de Arie Luyendyk; ciclo dirigido de OSM sin pitlane.",
+  "ways": [
+    1311522211,
+    1311522212,
+    1313671989,
+    1311522213,
+    1313671990,
+    1311522214,
+    1311522215,
+    1311522216,
+    1311522217,
+    1311522218,
+    1311566938,
+    1311566937,
+    1313671991,
+    1311566939,
+    1313671992,
+    1311566940,
+    1311710253,
+    24626850,
+    1311765615,
+    1311802779,
+    1311822339,
+    1311822340,
+    1311822341,
+    1311879069
+  ],
+  "start": {
+    "way": 1311522211,
+    "fraction": 0.5
+  },
+  "turns": [
+    {
+      "name": "Tarzan",
+      "way": 1311522212
+    },
+    {
+      "name": "Gerlach",
+      "way": 1311522214
+    },
+    {
+      "name": "Hugenholtz",
+      "way": 1311522216
+    },
+    {
+      "name": "Slotemaker",
+      "way": 1311522218
+    },
+    {
+      "name": "Scheivlak",
+      "way": 1311566937
+    },
+    {
+      "name": "Masters",
+      "way": 1311566940
+    },
+    {
+      "name": "Hans Ernst",
+      "way": 1311802779
+    },
+    {
+      "name": "Luyendyk",
+      "way": 1311879069
+    }
+  ]
+}

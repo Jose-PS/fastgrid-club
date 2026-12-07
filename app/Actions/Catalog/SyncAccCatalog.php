@@ -25,6 +25,14 @@ class SyncAccCatalog
         private readonly ProposalListing $listing,
     ) {}
 
+    /**
+     * @return array<string, array{svg_slug: string, length_m: int}>
+     */
+    public static function trackAssets(): array
+    {
+        return json_decode((string) file_get_contents(database_path('data/acc-tracks.json')), true, 512, JSON_THROW_ON_ERROR);
+    }
+
     public function handle(Server $server, AccCatalog $catalog, ?User $actor = null): CatalogSync
     {
         $startedAt = now();
@@ -111,6 +119,7 @@ class SyncAccCatalog
     {
         $counts = ['created' => 0, 'updated' => 0, 'deactivated' => 0];
         $existing = Track::query()->ofGame(Game::Acc)->get()->keyBy('token');
+        $assets = self::trackAssets();
         $seenIds = [];
         $syncedAt = now();
 
@@ -134,6 +143,10 @@ class SyncAccCatalog
                 'is_dlc' => $catalogTrack->isDlc,
                 'active' => true,
             ]);
+
+            if (isset($assets[$catalogTrack->id])) {
+                $track->fill($assets[$catalogTrack->id]);
+            }
 
             if ($isNew) {
                 $counts['created']++;

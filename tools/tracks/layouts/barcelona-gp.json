@@ -1,0 +1,28 @@
+{
+  "slug": "barcelona-gp",
+  "name": "Barcelona-Catalunya GP",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    41.558,
+    2.24,
+    41.585,
+    2.275
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4655,
+  "notes": "Trazado de GP con chicane final (4655 m), el de ACC; ciclo dirigido de OSM sin pitlane. Sin etiquetas de curvas: OSM no las nombra.",
+  "ways": [
+    831804327,
+    1560896065,
+    1560896066,
+    1560896061,
+    893732520,
+    831804325,
+    990483278
+  ],
+  "start": {
+    "way": 831804327,
+    "fraction": 0.02
+  },
+  "turns": []
+}

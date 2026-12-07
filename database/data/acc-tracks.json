@@ -1,0 +1,102 @@
+{
+    "monza": {
+        "svg_slug": "monza-gp",
+        "length_m": 5793
+    },
+    "zolder": {
+        "svg_slug": "zolder-gp",
+        "length_m": 4011
+    },
+    "brands_hatch": {
+        "svg_slug": "brands-hatch-gp",
+        "length_m": 3908
+    },
+    "silverstone": {
+        "svg_slug": "silverstone-gp",
+        "length_m": 5891
+    },
+    "paul_ricard": {
+        "svg_slug": "paul-ricard-1a-v2",
+        "length_m": 5770
+    },
+    "misano": {
+        "svg_slug": "misano-gp",
+        "length_m": 4226
+    },
+    "spa": {
+        "svg_slug": "spa-gp",
+        "length_m": 7004
+    },
+    "nurburgring": {
+        "svg_slug": "nurburgring-gp-strecke",
+        "length_m": 5137
+    },
+    "barcelona": {
+        "svg_slug": "barcelona-gp",
+        "length_m": 4655
+    },
+    "hungaroring": {
+        "svg_slug": "hungaroring-gp",
+        "length_m": 4381
+    },
+    "zandvoort": {
+        "svg_slug": "zandvoort-gp",
+        "length_m": 4259
+    },
+    "kyalami": {
+        "svg_slug": "kyalami-gp",
+        "length_m": 4522
+    },
+    "mount_panorama": {
+        "svg_slug": "mount-panorama-gp",
+        "length_m": 6213
+    },
+    "suzuka": {
+        "svg_slug": "suzuka-gp",
+        "length_m": 5807
+    },
+    "laguna_seca": {
+        "svg_slug": "laguna-seca-gp",
+        "length_m": 3602
+    },
+    "imola": {
+        "svg_slug": "imola-gp",
+        "length_m": 4959
+    },
+    "oulton_park": {
+        "svg_slug": "oulton-park-international",
+        "length_m": 4307
+    },
+    "donington": {
+        "svg_slug": "donington-park-gp",
+        "length_m": 4020
+    },
+    "snetterton": {
+        "svg_slug": "snetterton-300",
+        "length_m": 4779
+    },
+    "cota": {
+        "svg_slug": "cota-gp",
+        "length_m": 5513
+    },
+    "indianapolis": {
+        "svg_slug": "indianapolis-gp",
+        "length_m": 3925
+    },
+    "watkins_glen": {
+        "svg_slug": "watkins-glen-gp-inner-loop",
+        "length_m": 5552
+    },
+    "valencia": {
+        "svg_slug": "valencia-gp",
+        "length_m": 4005
+    },
+    "nurburgring_24h": {
+        "svg_slug": "nurburgring-24h",
+        "length_m": 25378
+    },
+    "red_bull_ring": {
+        "svg_slug": "red-bull-ring-gp",
+        "length_m": 4318
+    }
+}

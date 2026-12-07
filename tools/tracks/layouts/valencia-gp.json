@@ -1,0 +1,24 @@
+{
+  "slug": "valencia-gp",
+  "name": "Valencia Ricardo Tormo",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    39.475,
+    -0.65,
+    39.5,
+    -0.61
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4005,
+  "notes": "Tres vías de OSM que cierran el circuito sin vuelta larga de MotoGP ni atajos; sentido por el área (OSM no marca oneway). Sin etiquetas de curvas.",
+  "ways": [
+    51765219,
+    1007068425,
+    1336518434
+  ],
+  "start": {
+    "way": 1007068425,
+    "fraction": 0.5
+  },
+  "turns": []
+}

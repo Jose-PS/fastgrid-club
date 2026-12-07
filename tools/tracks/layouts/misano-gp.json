@@ -1,0 +1,72 @@
+{
+  "slug": "misano-gp",
+  "name": "Misano GP",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    43.95,
+    12.66,
+    43.975,
+    12.71
+  ],
+  "direction": "clockwise",
+  "official_length_m": 4226,
+  "notes": "Ciclo dirigido de OSM sin la vuelta larga de MotoGP ni pitlane.",
+  "ways": [
+    624263848,
+    1784572,
+    624263852,
+    624263860,
+    624263859,
+    624263858,
+    624263845,
+    624263847,
+    624263844,
+    624263857,
+    624263846,
+    624263856,
+    624263851,
+    624263855,
+    624263850,
+    624263854,
+    624263849,
+    624263853
+  ],
+  "start": {
+    "way": 624263848,
+    "fraction": 0.5
+  },
+  "turns": [
+    {
+      "name": "Quercia",
+      "way": 1784572
+    },
+    {
+      "name": "Tramonto",
+      "way": 624263860
+    },
+    {
+      "name": "Curvone",
+      "way": 624263858
+    },
+    {
+      "name": "Carro",
+      "way": 624263857
+    },
+    {
+      "name": "Misano",
+      "way": 624263856
+    },
+    {
+      "name": "Parco",
+      "way": 624263855
+    },
+    {
+      "name": "Rio",
+      "way": 624263854
+    },
+    {
+      "name": "Arena",
+      "way": 624263853
+    }
+  ]
+}

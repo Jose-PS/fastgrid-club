@@ -1,0 +1,27 @@
+{
+  "slug": "indianapolis-gp",
+  "name": "Indianapolis Road Course",
+  "source": "OpenStreetMap vía Overpass (highway=raceway, ODbL)",
+  "bbox": [
+    39.785,
+    -86.255,
+    39.81,
+    -86.215
+  ],
+  "direction": "clockwise",
+  "official_length_m": 3925,
+  "notes": "Road course de IMS (3925 m) sin la variante de F1 por la vía 1213055865; ciclo dirigido de OSM. Sin etiquetas de curvas.",
+  "ways": [
+    588780271,
+    1213055866,
+    1213055864,
+    297115178,
+    588780307,
+    992135043
+  ],
+  "start": {
+    "way": 588780271,
+    "fraction": 0.19
+  },
+  "turns": []
+}

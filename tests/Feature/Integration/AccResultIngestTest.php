@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Actions\Catalog\RunCatalogSync;
+use App\Actions\Catalog\SyncAccCatalog;
 use App\Actions\Servers\IngestServerLogs;
 use App\Actions\Stats\RebuildBestLaps;
 use App\Enums\Game;
@@ -20,6 +21,7 @@ use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\Track;
 use App\Support\HomeStats;
+use App\Support\TrackSvg;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 
@@ -218,15 +220,20 @@ test('the acc result files are reprocessed from the given date on a backfill', f
         ->and(ServerSession::query()->sole()->type)->toBe(SessionType::Race);
 });
 
-test('acc laps feed the best laps but stay out of the evo rebuild and last race day', function () {
+test('acc laps feed the best laps and the rebuild restores them, but they stay out of last race day', function () {
     ingestAcc($this->acc, [practiceLine(), raceLine()]);
     ServerSession::query()->update(['cycle_index' => 0]);
-    $recorded = BestLap::query()->orderBy('id')->get(['track_id', 'car_id', 'driver_id', 'lap_ms'])->toArray();
+    $columns = ['track_id', 'car_id', 'driver_id', 'lap_ms'];
+    $recorded = BestLap::query()->orderBy('track_id')->orderBy('car_id')->orderBy('driver_id')->get($columns)->toArray();
 
     expect($recorded)->not->toBeEmpty()
         ->and(array_unique(array_column($recorded, 'track_id')))->toBe([$this->monza->id])
-        ->and(app(RebuildBestLaps::class)->handle())->toBe(0)
-        ->and(BestLap::query()->orderBy('id')->get(['track_id', 'car_id', 'driver_id', 'lap_ms'])->toArray())->toBe($recorded)
+        ->and(app(RebuildBestLaps::class)->handle())->toBe(0);
+
+    BestLap::query()->delete();
+
+    expect(app(RebuildBestLaps::class)->handle())->toBe(count($recorded))
+        ->and(BestLap::query()->orderBy('track_id')->orderBy('car_id')->orderBy('driver_id')->get($columns)->toArray())->toBe($recorded)
         ->and(app(HomeStats::class)->lastRaceDay(null, null)['heats'])->toBe([]);
 });
 
@@ -255,4 +262,39 @@ test('the acc catalog sync stores its cars apart from the evo ones', function ()
         ->and($other->fresh()->active)->toBeFalse()
         ->and($evo->fresh()->active)->toBeTrue()
         ->and(Car::query()->proposable()->pluck('id')->all())->toBe([$evo->id]);
+});
+
+test('the acc catalog sync assigns the svg and length of known tracks and leaves evo tracks alone', function () {
+    app()->forgetInstance(ServerDriverManager::class);
+    $evo = Track::factory()->create(['track' => 'Monza', 'layout' => 'GP', 'svg_slug' => null, 'length_m' => 5793]);
+    accFake(['GET /api/metadata' => Http::response([
+        'tracks' => [
+            ['id' => 'monza', 'name' => 'Monza', 'dlc' => false, 'pit_boxes' => 29, 'max_slots' => 60],
+            ['id' => 'watkins_glen', 'name' => 'Watkins Glen', 'dlc' => true, 'pit_boxes' => 30, 'max_slots' => 60],
+            ['id' => 'unknown_circuit', 'name' => 'Unknown', 'dlc' => false, 'pit_boxes' => 10, 'max_slots' => 20],
+        ],
+        'carGroups' => [],
+        'cars' => [],
+    ])]);
+
+    app(RunCatalogSync::class)->handle(accServer());
+
+    $tracks = Track::query()->ofGame(Game::Acc)->get()->keyBy('token');
+
+    expect($tracks['monza']->svg_slug)->toBe('monza-gp')
+        ->and($tracks['monza']->length_m)->toBe(5793)
+        ->and($tracks['watkins_glen']->svg_slug)->toBe('watkins-glen-gp-inner-loop')
+        ->and($tracks['watkins_glen']->length_m)->toBe(5552)
+        ->and($tracks['unknown_circuit']->svg_slug)->toBeNull()
+        ->and($tracks['unknown_circuit']->length_m)->toBeNull()
+        ->and($evo->fresh()->svg_slug)->toBeNull();
+});
+
+test('every acc track in the data file points to an svg that exists', function () {
+    $missing = collect(SyncAccCatalog::trackAssets())
+        ->reject(fn (array $asset): bool => app(TrackSvg::class)->has($asset['svg_slug']))
+        ->keys()
+        ->all();
+
+    expect($missing)->toBe([]);
 });
