@@ -147,9 +147,10 @@ class HomePage
             return [];
         }
 
-        $laps = $this->homeStats->bestLaps($week->track->id, null, $viewer, 1, $game, $category);
+        $circuitId = $week->track->paired_track_id ?? $week->track->id;
+        $laps = $this->homeStats->bestLaps($circuitId, null, $viewer, 1, $game, $category);
 
-        if ($laps['selected']['trackId'] !== $week->track->id) {
+        if ($laps['selected']['trackId'] !== $circuitId) {
             return [];
         }
 

@@ -483,6 +483,20 @@ test('a week track without laps shows an empty top instead of the laps of other 
     $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page->has('games.0.topLaps', 0));
 });
 
+test('the EVO block takes the laps of a race weekend track from its paired practice track', function () {
+    homeTravel('2026-11-04 12:00:00');
+    $server = Server::factory()->create(['is_active' => true, 'game' => Game::Evo]);
+    $practice = Track::factory()->practice()->create(['display' => 'Imola', 'game' => Game::Evo]);
+    $raceWeekend = Track::factory()->pairedWith($practice)->create(['display' => 'Imola GP', 'game' => Game::Evo]);
+    Week::factory()->for($server)->startingAt(CarbonImmutable::now())->status(WeekStatus::Active)->create(['track_id' => $raceWeekend->id]);
+
+    summaryLap($practice, Car::factory()->create(), 'Practica', 90_000);
+
+    $this->get(route('es.home'))->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->has('games.0.topLaps', 1)
+        ->where('games.0.topLaps.0.driver', 'Practica'));
+});
+
 function seedHomeBoard(Track $track, Car $car, int $count, string $prefix): void
 {
     for ($i = 0; $i < $count; $i++) {
