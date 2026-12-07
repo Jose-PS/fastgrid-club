@@ -2,12 +2,14 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import { CircleAlert, Info, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
+import { AccProposalForm } from '@/components/proposals/acc-proposal-form';
 import { LastVoteBlock } from '@/components/proposals/last-vote';
 import { LockBlock } from '@/components/proposals/lock-block';
 import { ProposalCard } from '@/components/proposals/proposal-card';
 import { ProposalForm } from '@/components/proposals/proposal-form';
 import {
     alertClass,
+    gameKickerClass,
     secondaryButtonClass,
     sectionClass,
     sectionTitleClass,
@@ -20,6 +22,8 @@ import { cn } from '@/lib/utils';
 import { weekRange } from '@/lib/week-range';
 import { destroy, intent, vote } from '@/routes/proposals';
 import type {
+    AccProposalOptions,
+    GameKey,
     LastVote,
     ProposalItem,
     ProposalOptions,
@@ -56,6 +60,7 @@ function usePublicPolling(enabled: boolean): void {
 }
 
 export default function Proposals({
+    game,
     week,
     total,
     proposals,
@@ -63,11 +68,12 @@ export default function Proposals({
     options,
     lastVote,
 }: {
+    game: GameKey;
     week: ProposalWeek | null;
     total: number;
     proposals: ProposalItem[];
     viewer: ProposalViewer;
-    options: ProposalOptions;
+    options: ProposalOptions | AccProposalOptions;
     lastVote: LastVote | null;
 }) {
     const t = useT();
@@ -105,8 +111,8 @@ export default function Proposals({
     };
 
     const onVote = (proposal: ProposalItem): void => {
-        const route =
-            viewer.state === 'guest' ? intent(proposal.id) : vote(proposal.id);
+        const args = { game, proposal: proposal.id };
+        const route = viewer.state === 'guest' ? intent(args) : vote(args);
 
         visit((options) => router.post(route.url, {}, options));
     };
@@ -116,17 +122,23 @@ export default function Proposals({
             return;
         }
 
-        visit((options) => router.delete(destroy(proposal.id).url, options));
+        visit((options) =>
+            router.delete(
+                destroy({ game, proposal: proposal.id }).url,
+                options,
+            ),
+        );
     };
 
     const closes = week ? new Date(week.votingClosesAt) : null;
 
     return (
         <>
-            <Head title={t('props.title')} />
+            <Head title={t(`meta.${game}.proposals.title`)} />
             <div className="grid gap-6">
                 <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
                     <div>
+                        <p className={gameKickerClass}>{t(`game.${game}`)}</p>
                         <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
                             {t('props.title')}
                         </h1>
@@ -147,7 +159,11 @@ export default function Proposals({
                                 className="size-[18px]"
                                 aria-hidden="true"
                             />
-                            {t('props.newLink')}
+                            {t(
+                                game === 'acc'
+                                    ? 'props.newAccLink'
+                                    : 'props.newLink',
+                            )}
                         </Link>
                     ) : null}
                 </div>
@@ -280,6 +296,8 @@ export default function Proposals({
                                     <p role="status" className="text-muted">
                                         {t('props.quota')}
                                     </p>
+                                ) : 'categories' in options ? (
+                                    <AccProposalForm options={options} />
                                 ) : (
                                     <>
                                         <ProposalForm options={options} />

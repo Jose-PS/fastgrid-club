@@ -22,7 +22,7 @@ function createPageProps(?User $user = null): array
 {
     $request = $user === null ? test() : test()->actingAs($user);
 
-    return $request->get(route('proposals.create'))->assertOk()->inertiaProps();
+    return $request->get(route('proposals.create', ['game' => 'evo']))->assertOk()->inertiaProps();
 }
 
 test('the page is public and reports the viewer state', function () {
@@ -145,7 +145,7 @@ test('the response exposes no steam id or email', function () {
     $user = User::factory()->withVerifiedEmail()->withSteam('76561198000000902')->create(['email' => 'viewer@example.test']);
     Car::factory()->create();
 
-    $content = $this->actingAs($user)->get(route('proposals.create'))->assertOk()->getContent();
+    $content = $this->actingAs($user)->get(route('proposals.create', ['game' => 'evo']))->assertOk()->getContent();
 
     expect($content)->not->toContain('76561198000000902')
         ->and($content)->not->toContain('viewer@example.test')
@@ -161,7 +161,7 @@ test('the page stays within its query budget', function () {
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $this->actingAs($user)->get(route('proposals.create'))->assertOk();
+    $this->actingAs($user)->get(route('proposals.create', ['game' => 'evo']))->assertOk();
 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(12);
 });

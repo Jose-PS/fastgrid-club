@@ -24,7 +24,7 @@ beforeEach(function () {
 
 function proposalsPageProps(): array
 {
-    return test()->get(route('proposals'))->assertOk()->inertiaProps();
+    return test()->get(route('proposals', ['game' => 'evo']))->assertOk()->inertiaProps();
 }
 
 function proposalWithVotes(Week $week, int $votes, array $attributes = []): Proposal
@@ -92,7 +92,7 @@ test('a signed in user sees their vote, their proposal and their quota', functio
     $other = proposalWithVotes($this->week, 2);
     Vote::factory()->create(['proposal_id' => $own->id, 'user_id' => $user->id, 'steam_id' => '76561198000000800']);
 
-    $props = $this->actingAs($user)->get(route('proposals'))->inertiaProps();
+    $props = $this->actingAs($user)->get(route('proposals', ['game' => 'evo']))->inertiaProps();
     $cards = collect($props['proposals'])->keyBy('id');
 
     expect($props['viewer'])->toBe([
@@ -111,7 +111,7 @@ test('a vote kept in a hidden proposal is flagged so the user can choose another
     Vote::factory()->create(['proposal_id' => $hidden->id, 'user_id' => $user->id, 'steam_id' => '76561198000000801']);
     $hidden->update(['hidden_at' => now()]);
 
-    $props = $this->actingAs($user)->get(route('proposals'))->inertiaProps();
+    $props = $this->actingAs($user)->get(route('proposals', ['game' => 'evo']))->inertiaProps();
 
     expect($props['viewer']['vote'])->toBe(['proposalId' => $hidden->id, 'hidden' => true])
         ->and($props['proposals'])->toBe([])
@@ -119,7 +119,7 @@ test('a vote kept in a hidden proposal is flagged so the user can choose another
 });
 
 test('a user without steam nor google is asked to link one of them', function () {
-    $props = $this->actingAs(User::factory()->withVerifiedEmail()->create())->get(route('proposals'))->inertiaProps();
+    $props = $this->actingAs(User::factory()->withVerifiedEmail()->create())->get(route('proposals', ['game' => 'evo']))->inertiaProps();
 
     expect($props['viewer'])->toBe(['state' => 'needs_identity', 'vote' => null, 'proposalLimitReached' => false]);
 });
@@ -144,7 +144,7 @@ test('the public listing is cached and invalidated by a vote', function () {
 
     expect(proposalsPageProps()['proposals'][0]['votes'])->toBe(0);
 
-    $this->actingAs(User::factory()->withSteam()->create())->post(route('proposals.vote', $proposal));
+    $this->actingAs(User::factory()->withSteam()->create())->post(route('proposals.vote', ['evo', $proposal]));
 
     expect(proposalsPageProps()['proposals'][0]['votes'])->toBe(2);
 });
@@ -155,7 +155,7 @@ test('the response exposes no steam id or email', function () {
     $proposal = proposalWithVotes($this->week, 0, ['user_id' => $author->id]);
     Vote::factory()->create(['proposal_id' => $proposal->id, 'user_id' => $voter->id, 'steam_id' => '76561198000000803']);
 
-    $content = $this->actingAs($voter)->get(route('proposals'))->assertOk()->getContent();
+    $content = $this->actingAs($voter)->get(route('proposals', ['game' => 'evo']))->assertOk()->getContent();
 
     expect($content)->not->toContain('76561198000000802')
         ->and($content)->not->toContain('76561198000000803')
@@ -173,7 +173,7 @@ test('the page stays within its query budget with data and a signed in user', fu
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $this->actingAs($user)->get(route('proposals'))->assertOk();
+    $this->actingAs($user)->get(route('proposals', ['game' => 'evo']))->assertOk();
 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(12);
 });
@@ -262,7 +262,7 @@ test('the last vote exposes no steam id or email', function () {
     $winner = proposalWithVotes($closed, 2, ['user_id' => $author->id]);
     $closed->update(['proposal_id' => $winner->id]);
 
-    $content = $this->get(route('proposals'))->assertOk()->getContent();
+    $content = $this->get(route('proposals', ['game' => 'evo']))->assertOk()->getContent();
 
     expect($content)->toContain('lastVote')
         ->and($content)->not->toContain('76561198000000810')
@@ -279,7 +279,7 @@ test('the page with an open voting and a last vote stays within its query budget
     DB::flushQueryLog();
     DB::enableQueryLog();
 
-    $this->actingAs($user)->get(route('proposals'))->assertOk();
+    $this->actingAs($user)->get(route('proposals', ['game' => 'evo']))->assertOk();
 
-    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(12);
+    expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(13);
 });

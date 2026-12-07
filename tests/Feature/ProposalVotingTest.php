@@ -25,14 +25,14 @@ beforeEach(function () {
 
 function votingToast(): ?string
 {
-    return test()->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'] ?? null;
+    return test()->get(route('es.proposals', ['game' => 'evo']))->inertiaPage()['flash']['toast']['message'] ?? null;
 }
 
 test('a new vote is registered for the steam id', function () {
     $this->actingAs($this->voter)
-        ->post(route('proposals.vote', $this->first))
+        ->post(route('proposals.vote', ['evo', $this->first]))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('es.proposals'));
+        ->assertRedirect(route('es.proposals', ['game' => 'evo']));
 
     $vote = Vote::query()->sole();
 
@@ -44,12 +44,12 @@ test('a new vote is registered for the steam id', function () {
 });
 
 test('voting the same proposal again changes nothing', function () {
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->first));
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]));
     $before = Vote::query()->sole()->updated_at;
 
     $this->travel(5)->seconds();
 
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->first))->assertSessionHasNoErrors();
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]))->assertSessionHasNoErrors();
 
     $vote = Vote::query()->sole();
 
@@ -58,9 +58,9 @@ test('voting the same proposal again changes nothing', function () {
 });
 
 test('voting another proposal moves the vote', function () {
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->first));
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]));
 
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->second))->assertSessionHasNoErrors();
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->second]))->assertSessionHasNoErrors();
 
     expect(Vote::query()->sole()->proposal_id)->toBe($this->second->id)
         ->and($this->first->votes()->count())->toBe(0)
@@ -72,7 +72,7 @@ test('a hidden proposal does not accept votes', function () {
     $hidden = Proposal::factory()->hidden()->create(['week_id' => $this->week->id]);
 
     $this->actingAs($this->voter)
-        ->post(route('proposals.vote', $hidden))
+        ->post(route('proposals.vote', ['evo', $hidden]))
         ->assertSessionHasErrors(['vote' => __('props.unavailable')]);
 
     expect(Vote::query()->count())->toBe(0);
@@ -82,7 +82,7 @@ test('a proposal of a week that is no longer voting does not accept votes', func
     $this->week->update(['status' => WeekStatus::Scheduled]);
 
     $this->actingAs($this->voter)
-        ->post(route('proposals.vote', $this->first))
+        ->post(route('proposals.vote', ['evo', $this->first]))
         ->assertSessionHasErrors(['vote' => __('props.closed')]);
 
     expect(Vote::query()->count())->toBe(0);
@@ -91,7 +91,7 @@ test('a proposal of a week that is no longer voting does not accept votes', func
 test('votes are accepted until the last second and rejected right after closing', function (string $moment, bool $accepted) {
     $this->travelTo(CarbonImmutable::parse($moment, 'Europe/Madrid'));
 
-    $response = $this->actingAs($this->voter)->post(route('proposals.vote', $this->first));
+    $response = $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]));
 
     if ($accepted) {
         $response->assertSessionHasNoErrors();
@@ -121,8 +121,8 @@ test('votes of deleted accounts can coexist in the same week', function () {
 test('a user with only google can vote once per week and stores no steam id', function () {
     $voter = User::factory()->withGoogle()->create();
 
-    $this->actingAs($voter)->post(route('proposals.vote', $this->first))->assertSessionHasNoErrors();
-    $this->actingAs($voter)->post(route('proposals.vote', $this->second))->assertSessionHasNoErrors();
+    $this->actingAs($voter)->post(route('proposals.vote', ['evo', $this->first]))->assertSessionHasNoErrors();
+    $this->actingAs($voter)->post(route('proposals.vote', ['evo', $this->second]))->assertSessionHasNoErrors();
 
     $vote = Vote::query()->sole();
 
@@ -151,7 +151,7 @@ test('a concurrent insert of the same user leaves a single row', function () {
         ]);
     });
 
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->first))->assertSessionHasNoErrors();
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]))->assertSessionHasNoErrors();
 
     expect($raced)->toBeTrue()
         ->and(Vote::query()->count())->toBe(1)
@@ -159,10 +159,10 @@ test('a concurrent insert of the same user leaves a single row', function () {
 });
 
 test('guests and users without steam nor google cannot vote', function () {
-    $this->postJson(route('proposals.vote', $this->first))->assertUnauthorized();
+    $this->postJson(route('proposals.vote', ['evo', $this->first]))->assertUnauthorized();
 
     $this->actingAs(User::factory()->withVerifiedEmail()->create())
-        ->postJson(route('proposals.vote', $this->first))
+        ->postJson(route('proposals.vote', ['evo', $this->first]))
         ->assertForbidden()
         ->assertJson(['message' => __('props.needsIdentity')]);
 
@@ -171,10 +171,10 @@ test('guests and users without steam nor google cannot vote', function () {
 
 test('votes are rate limited per user', function () {
     foreach (range(1, 30) as $attempt) {
-        $this->actingAs($this->voter)->post(route('proposals.vote', $attempt % 2 === 0 ? $this->first : $this->second))->assertRedirect();
+        $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $attempt % 2 === 0 ? $this->first : $this->second]))->assertRedirect();
     }
 
-    $this->actingAs($this->voter)->post(route('proposals.vote', $this->first))->assertTooManyRequests();
+    $this->actingAs($this->voter)->post(route('proposals.vote', ['evo', $this->first]))->assertTooManyRequests();
 });
 
 test('the author withdraws a proposal that only has their own vote', function () {
@@ -182,9 +182,9 @@ test('the author withdraws a proposal that only has their own vote', function ()
     Vote::factory()->create(['proposal_id' => $this->first->id, 'user_id' => $author->id, 'steam_id' => $author->steam_id]);
 
     $this->actingAs($author)
-        ->delete(route('proposals.destroy', $this->first))
+        ->delete(route('proposals.destroy', ['evo', $this->first]))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('es.proposals'));
+        ->assertRedirect(route('es.proposals', ['game' => 'evo']));
 
     expect(Proposal::query()->whereKey($this->first->id)->exists())->toBeFalse()
         ->and(Vote::query()->count())->toBe(0)
@@ -195,7 +195,7 @@ test('the author cannot withdraw a proposal voted by another user or by a delete
     $voter = $deletedVoter ? null : User::factory()->withGoogle()->create();
     Vote::factory()->create(['proposal_id' => $this->first->id, 'user_id' => $voter?->id, 'steam_id' => null]);
 
-    $this->actingAs($this->first->user)->delete(route('proposals.destroy', $this->first))->assertForbidden();
+    $this->actingAs($this->first->user)->delete(route('proposals.destroy', ['evo', $this->first]))->assertForbidden();
 
     expect(Proposal::query()->whereKey($this->first->id)->exists())->toBeTrue();
 })->with([
@@ -204,7 +204,7 @@ test('the author cannot withdraw a proposal voted by another user or by a delete
 ]);
 
 test('another user cannot withdraw a proposal', function () {
-    $this->actingAs($this->voter)->delete(route('proposals.destroy', $this->first))->assertForbidden();
+    $this->actingAs($this->voter)->delete(route('proposals.destroy', ['evo', $this->first]))->assertForbidden();
 
     expect(Proposal::query()->whereKey($this->first->id)->exists())->toBeTrue();
 });

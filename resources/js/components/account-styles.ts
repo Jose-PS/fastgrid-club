@@ -26,3 +26,6 @@ export const warningClass =
     'flex flex-wrap items-center justify-between gap-3 rounded-md border border-warn/45 px-3.5 py-3 font-medium text-warn';
 
 export const fieldErrorClass = 'text-[13px] text-err';
+
+export const gameKickerClass =
+    'mb-2 text-[13px] font-semibold tracking-[0.02em] text-muted';

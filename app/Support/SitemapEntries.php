@@ -32,13 +32,23 @@ class SitemapEntries
      */
     public function all(): array
     {
-        $routes = [...PageMeta::sitemapRoutes(), ...($this->donationPayload->get()['visible'] ? ['donate'] : [])];
+        $pages = array_map(fn (string $name): array => [$name, null], PageMeta::sitemapRoutes());
+
+        foreach (Server::query()->where('is_active', true)->orderBy('id')->get()->unique(fn (Server $server): string => $server->game->value) as $server) {
+            foreach (PageMeta::sitemapGameRoutes() as $name) {
+                $pages[] = [$name, $server];
+            }
+        }
+
+        if ($this->donationPayload->get()['visible']) {
+            $pages[] = ['donate', null];
+        }
 
         $entries = [];
 
-        foreach ($routes as $name) {
-            $alternates = $this->pageMeta->alternates($name);
-            $lastmod = $this->lastmod($name);
+        foreach ($pages as [$name, $server]) {
+            $alternates = $this->pageMeta->alternates($name, $server === null ? [] : ['game' => $server->game]);
+            $lastmod = $this->lastmod($name, $server);
 
             foreach (['en', 'es'] as $locale) {
                 $entries[] = ['loc' => $alternates[$locale], 'alternates' => $alternates, 'lastmod' => $lastmod];
@@ -48,7 +58,7 @@ class SitemapEntries
         return $entries;
     }
 
-    public function lastmod(string $name): ?CarbonImmutable
+    public function lastmod(string $name, ?Server $server = null): ?CarbonImmutable
     {
         return match ($name) {
             'home' => $this->latest([
@@ -60,11 +70,11 @@ class SitemapEntries
                     ->whereHas('session', fn (Builder $query) => $query->whereIn('server_id', Server::query()->ofGame(Game::Evo)->select('id')))
                     ->max('created_at'),
             ]),
-            'calendar' => $this->latest([
-                $this->activeWeeks()->max('updated_at'),
-                ScheduleVersion::query()->max('updated_at'),
+            'calendar' => $server === null ? null : $this->latest([
+                $server->weeks()->max('updated_at'),
+                ScheduleVersion::query()->where('server_id', $server->id)->max('updated_at'),
             ]),
-            'proposals' => $this->proposalsLastmod(),
+            'proposals' => $server === null ? null : $this->proposalsLastmod($server),
             'donate' => $this->latest([
                 DonationPeriod::query()->max('updated_at'),
                 DonationMethod::query()->max('updated_at'),
@@ -73,9 +83,9 @@ class SitemapEntries
         };
     }
 
-    private function proposalsLastmod(): ?CarbonImmutable
+    private function proposalsLastmod(Server $server): ?CarbonImmutable
     {
-        $week = $this->targetWeek->forPrimary();
+        $week = $this->targetWeek->find($server);
 
         if ($week === null) {
             return null;

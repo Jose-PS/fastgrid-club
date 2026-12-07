@@ -23,7 +23,7 @@ class LocaleController extends Controller
 
         $response = $page === null
             ? back()
-            : redirect()->to(PublicRoutes::path($page['baseName'], $locale).$page['query']);
+            : redirect()->to(PublicRoutes::path($page['baseName'], $locale, $page['parameters']).$page['query']);
 
         return $response->withCookie(Cookie::make('locale', $locale, self::COOKIE_MINUTES));
     }

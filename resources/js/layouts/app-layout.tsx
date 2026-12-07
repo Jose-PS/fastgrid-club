@@ -43,13 +43,13 @@ function useNavItems(): NavItem[] {
         {
             key: 'calendar',
             label: t('nav.calendar'),
-            href: calendar().url,
+            href: calendar('evo').url,
             icon: CalendarDays,
         },
         {
             key: 'proposals',
             label: t('nav.proposals'),
-            href: proposals().url,
+            href: proposals('evo').url,
             icon: Vote,
         },
     ];

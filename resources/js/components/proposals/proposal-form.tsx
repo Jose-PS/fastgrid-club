@@ -30,7 +30,7 @@ export function ProposalForm({ options }: { options: ProposalOptions }) {
         }
 
         form.clearErrors();
-        form.post(store().url, {
+        form.post(store({ game: 'evo' }).url, {
             preserveScroll: true,
             onSuccess: () => form.setData('cars', []),
         });

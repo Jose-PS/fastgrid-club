@@ -6,6 +6,7 @@ use App\Models\DonationMethod;
 use App\Models\ScheduleSegment;
 use App\Models\ScheduleVersion;
 use App\Models\Server;
+use App\Support\PageMeta;
 use App\Support\PublicRoutes;
 use Carbon\CarbonImmutable;
 
@@ -84,22 +85,17 @@ test('the og image exists as a static asset', function () {
     expect(file_exists(public_path('og-image.png')))->toBeTrue();
 });
 
-test('public pages render title, description and canonical per locale', function (string $locale, string $routeName, string $titleKey) {
+test('public pages render title, description and canonical per locale', function (string $locale, string $routeName, string $titleKey, string $descriptionKey) {
     if ($routeName === 'donate') {
         DonationMethod::factory()->create();
     }
 
+    Server::factory()->create(['is_active' => true]);
+    $parameters = PageMeta::isGamePage($routeName) ? ['game' => 'evo'] : [];
     $publicName = PublicRoutes::isPublic($routeName) ? PublicRoutes::name($routeName, $locale) : $routeName;
-    $html = $this->withCookie('locale', $locale)->get(route($publicName))->assertOk()->getContent();
+    $html = $this->withCookie('locale', $locale)->get(route($publicName, $parameters))->assertOk()->getContent();
     $base = rtrim(config('app.url'), '/');
-    $path = route($publicName, absolute: false);
-    $descriptionKey = match ($routeName) {
-        'calendar' => 'meta.calendar.description',
-        'proposals' => 'meta.proposals.description',
-        'proposals.create' => 'meta.proposalsCreate.description',
-        'donate' => 'meta.donate.description',
-        'login' => 'meta.login.description',
-    };
+    $path = route($publicName, $parameters, absolute: false);
 
     expect(titleOf($html))->toBe(__($titleKey, [], $locale).' - '.config('app.name'))
         ->and(metaContent($html, 'name', 'description'))->toBe(__($descriptionKey, [], $locale))
@@ -109,15 +105,25 @@ test('public pages render title, description and canonical per locale', function
         expect($html)->not->toContain('application/ld+json');
     }
 })->with([
-    ['es', 'calendar', 'cal.title'],
-    ['en', 'calendar', 'cal.title'],
-    ['es', 'proposals', 'props.title'],
-    ['en', 'proposals', 'props.title'],
-    ['es', 'donate', 'donate.pageTitle'],
-    ['en', 'donate', 'donate.pageTitle'],
-    ['es', 'login', 'login.title'],
-    ['en', 'login', 'login.title'],
+    ['es', 'calendar', 'meta.evo.calendar.title', 'meta.evo.calendar.description'],
+    ['en', 'calendar', 'meta.evo.calendar.title', 'meta.evo.calendar.description'],
+    ['es', 'proposals', 'meta.evo.proposals.title', 'meta.evo.proposals.description'],
+    ['en', 'proposals', 'meta.evo.proposals.title', 'meta.evo.proposals.description'],
+    ['es', 'donate', 'donate.pageTitle', 'meta.donate.description'],
+    ['en', 'donate', 'donate.pageTitle', 'meta.donate.description'],
+    ['es', 'login', 'login.title', 'meta.login.description'],
+    ['en', 'login', 'login.title', 'meta.login.description'],
 ]);
+
+test('acc pages take their title and description from the acc copy', function () {
+    Server::factory()->acc()->create(['is_active' => true]);
+
+    $html = $this->get(route('es.proposals', ['game' => 'acc']))->assertOk()->getContent();
+
+    expect(titleOf($html))->toBe(__('meta.acc.proposals.title', [], 'es').' - '.config('app.name'))
+        ->and(titleOf($html))->toContain('Assetto Corsa Competizione')
+        ->and(metaContent($html, 'name', 'description'))->toBe(__('meta.acc.proposals.description', [], 'es'));
+});
 
 test('private areas do not render the public seo block', function () {
     $html = $this->get('/login/link/not-a-token')->getContent();
@@ -129,7 +135,7 @@ test('the calendar emits one SportsEvent per upcoming race window', function (st
     Server::factory()->create();
     $this->travelTo(CarbonImmutable::parse('2026-11-04 12:00:00', 'Europe/Madrid'));
 
-    $html = $this->withCookie('locale', $locale)->get(route(PublicRoutes::name('calendar', $locale)))->assertOk()->getContent();
+    $html = $this->withCookie('locale', $locale)->get(route(PublicRoutes::name('calendar', $locale), ['game' => 'evo']))->assertOk()->getContent();
     $graph = jsonLdOf($html)['@graph'];
 
     expect($graph)->toHaveCount(1)
@@ -145,8 +151,8 @@ test('the calendar emits one SportsEvent per upcoming race window', function (st
         ])
         ->and($graph[0]['location']['url'])->toBe(canonicalOf($html));
 })->with([
-    ['es', 'Carrera de FastGrid'],
-    ['en', 'FastGrid race'],
+    ['es', 'Carrera de Assetto Corsa EVO en FastGrid'],
+    ['en', 'FastGrid Assetto Corsa EVO race'],
 ]);
 
 test('the calendar skips races that start after the next seven days or already ended', function () {
@@ -162,7 +168,7 @@ test('the calendar skips races that start after the next seven days or already e
         ScheduleSegment::factory()->create(array_merge(['schedule_version_id' => $version->id], $segment));
     }
 
-    $graph = jsonLdOf($this->get(route('calendar'))->assertOk()->getContent())['@graph'];
+    $graph = jsonLdOf($this->get(route('calendar', ['game' => 'evo']))->assertOk()->getContent())['@graph'];
 
     expect(collect($graph)->pluck('startDate')->all())->toBe(['2026-11-11T10:00:00+01:00', '2026-11-15T10:00:00+01:00']);
 });
@@ -173,7 +179,7 @@ test('the calendar emits no structured data without upcoming races', function ()
     ScheduleSegment::factory()->create(['schedule_version_id' => $version->id, 'weekday' => 1, 'starts_at' => '00:00', 'practice_minutes' => 60]);
     ScheduleVersion::query()->where('id', '!=', $version->id)->delete();
 
-    $html = $this->get(route('calendar'))->assertOk()->getContent();
+    $html = $this->get(route('calendar', ['game' => 'evo']))->assertOk()->getContent();
 
     expect($html)->not->toContain('application/ld+json');
 });

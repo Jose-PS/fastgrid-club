@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Game;
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Account\AccountLinkController;
 use App\Http\Controllers\Account\ConfirmationController;
@@ -46,28 +47,42 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-$publicPages = function (): void {
+$games = array_column(Game::cases(), 'value');
+$legacyGamePages = 'calendar|proposals|proposals/new';
+
+$publicPages = function () use ($games): void {
     Route::get('/', HomeController::class)->name('home');
-    Route::get('/calendar', CalendarController::class)->name('calendar');
-    Route::get('/proposals', ProposalsController::class)->name('proposals');
-    Route::get('/proposals/new', ProposalCreateController::class)->name('proposals.create');
+    Route::get('/{game}/calendar', CalendarController::class)->whereIn('game', $games)->name('calendar');
+    Route::get('/{game}/proposals', ProposalsController::class)->whereIn('game', $games)->name('proposals');
+    Route::get('/{game}/proposals/new', ProposalCreateController::class)->whereIn('game', $games)->name('proposals.create');
     Route::get('/donate', DonateController::class)->name('donate');
 };
 
 Route::group([], $publicPages);
 Route::prefix('es')->name('es.')->group($publicPages);
 
-Route::get('/en/{path?}', function (Request $request, ?string $path = null): RedirectResponse {
+$movedPermanently = function (Request $request, string $path): RedirectResponse {
     $query = $request->getQueryString();
 
-    return redirect()->to('/'.($path ?? '').($query === null ? '' : '?'.$query), 301);
-})->where('path', 'calendar|proposals|proposals/new|donate');
+    return redirect()->to($path.($query === null ? '' : '?'.$query), 301);
+};
+
+Route::get('/{page}', fn (Request $request, string $page): RedirectResponse => $movedPermanently($request, '/'.Game::Evo->value.'/'.$page))
+    ->where('page', $legacyGamePages);
+Route::get('/es/{page}', fn (Request $request, string $page): RedirectResponse => $movedPermanently($request, '/es/'.Game::Evo->value.'/'.$page))
+    ->where('page', $legacyGamePages);
+
+Route::get('/en/{path?}', function (Request $request, ?string $path = null) use ($movedPermanently): RedirectResponse {
+    $path ??= '';
+
+    return $movedPermanently($request, '/'.($path === 'donate' || $path === '' ? $path : Game::Evo->value.'/'.$path));
+})->where('path', $legacyGamePages.'|donate');
 
 Route::get('/robots.txt', RobotsController::class)->name('robots');
 Route::get('/sitemap.xml', SitemapController::class)->name('sitemap');
 Route::get('/{key}.txt', IndexNowKeyController::class)->where('key', '[A-Za-z0-9-]{8,128}')->name('indexnow.key');
 
-Route::prefix('proposals')->name('proposals.')->group(function (): void {
+Route::prefix('{game}/proposals')->whereIn('game', $games)->name('proposals.')->group(function (): void {
     Route::post('/', [ProposalController::class, 'store'])
         ->middleware(['auth', 'throttle:proposal', 'can:create,'.Proposal::class])
         ->name('store');

@@ -1,12 +1,14 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import { Info, Vote } from 'lucide-react';
 import { useState } from 'react';
+import { gameKickerClass } from '@/components/account-styles';
 import { WeekStrip } from '@/components/week-strip';
 import { usePublicRoutes } from '@/hooks/use-public-routes';
 import { useT } from '@/hooks/use-t';
 import { formatDate, formatDateTime } from '@/lib/datetime';
 import type { ScheduleDay } from '@/lib/schedule';
 import { cn } from '@/lib/utils';
+import type { GameKey } from '@/types/proposals';
 
 type CalendarWeek = {
     key: 'current' | 'next';
@@ -15,7 +17,7 @@ type CalendarWeek = {
     zone: string;
     status: 'voting' | 'scheduled' | 'active' | 'finished' | null;
     votingClosesAt: string;
-    configuration: { track: string; cars: string[] } | null;
+    configuration: { track: string; cars: string[]; category?: string } | null;
     days: ScheduleDay[];
 };
 
@@ -29,9 +31,11 @@ function range(week: CalendarWeek, locale: string): string {
 }
 
 export default function Calendar({
+    game,
     weeks,
     serverNow,
 }: {
+    game: GameKey;
     weeks: [CalendarWeek, CalendarWeek];
     serverNow: string;
 }) {
@@ -47,10 +51,11 @@ export default function Calendar({
 
     return (
         <>
-            <Head title={t('cal.title')} />
+            <Head title={t(`meta.${game}.calendar.title`)} />
             <div className="grid gap-7">
                 <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
                     <div>
+                        <p className={gameKickerClass}>{t(`game.${game}`)}</p>
                         <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
                             {t('cal.title')}
                         </h1>
@@ -144,17 +149,27 @@ export default function Calendar({
                             </div>
                             <div>
                                 <dt className="text-xs font-semibold tracking-[0.06em] text-muted uppercase">
-                                    {t('week.cars')}
+                                    {week.configuration.category
+                                        ? t('props.category')
+                                        : t('week.cars')}
                                 </dt>
                                 <dd className="flex flex-wrap gap-1.5">
-                                    {week.configuration.cars.map((car) => (
-                                        <span
-                                            key={car}
-                                            className="rounded-sm border border-border-strong px-2 py-0.5"
-                                        >
-                                            {car}
+                                    {week.configuration.category ? (
+                                        <span className="rounded-sm border border-border-strong px-2 py-0.5">
+                                            {t(
+                                                `props.group.${week.configuration.category}`,
+                                            )}
                                         </span>
-                                    ))}
+                                    ) : (
+                                        week.configuration.cars.map((car) => (
+                                            <span
+                                                key={car}
+                                                className="rounded-sm border border-border-strong px-2 py-0.5"
+                                            >
+                                                {car}
+                                            </span>
+                                        ))
+                                    )}
                                 </dd>
                             </div>
                         </dl>

@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Models\Server;
+
 test('the sitemap lists both language versions of the public pages with absolute urls', function () {
+    Server::factory()->create();
+
     $response = $this->get('/sitemap.xml');
 
     $response->assertOk();
@@ -19,7 +23,7 @@ test('the sitemap lists both language versions of the public pages with absolute
 
     expect($locations)->toBe([
         "{$base}/", "{$base}/es",
-        "{$base}/calendar", "{$base}/es/calendar",
-        "{$base}/proposals", "{$base}/es/proposals",
+        "{$base}/evo/calendar", "{$base}/es/evo/calendar",
+        "{$base}/evo/proposals", "{$base}/es/evo/proposals",
     ]);
 });

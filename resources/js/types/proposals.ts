@@ -1,3 +1,5 @@
+export type GameKey = 'evo' | 'acc';
+
 export type ProposalCar = {
     id: number;
     displayName: string;
@@ -99,7 +101,7 @@ export type CatalogViewer = {
 
 export type ProposalResultItem = Pick<
     ProposalItem,
-    'id' | 'rank' | 'track' | 'cars' | 'votes'
+    'id' | 'rank' | 'track' | 'cars' | 'votes' | 'category'
 >;
 
 export type LastVote = {
@@ -110,6 +112,7 @@ export type LastVote = {
         track: { display: string; maxPitSlot: number };
         cars: ProposalCar[];
         maxPlayers: number | null;
+        category?: string;
     } | null;
     ranking: ProposalResultItem[];
     totalVotes: number;

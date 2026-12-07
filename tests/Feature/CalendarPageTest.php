@@ -18,12 +18,12 @@ beforeEach(function () {
 
 function calendarProps(): array
 {
-    return test()->get(route('calendar'))->assertOk()->inertiaProps();
+    return test()->get(route('calendar', ['game' => 'evo']))->assertOk()->inertiaProps();
 }
 
 function calendarPageTranslations(): array
 {
-    return test()->get(route('calendar'))->inertiaProps()['pageTranslations'];
+    return test()->get(route('calendar', ['game' => 'evo']))->inertiaProps()['pageTranslations'];
 }
 
 function madridTravel(string $moment): void
@@ -222,7 +222,7 @@ test('the calendar query count does not grow with the data', function () {
 
     DB::flushQueryLog();
     DB::enableQueryLog();
-    $this->get(route('calendar'))->assertOk();
+    $this->get(route('calendar', ['game' => 'evo']))->assertOk();
 
     expect(count(DB::getQueryLog()))->toBeLessThanOrEqual(10);
 });

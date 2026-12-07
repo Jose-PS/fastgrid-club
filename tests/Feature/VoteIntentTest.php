@@ -88,30 +88,30 @@ function intentGoogleCallback(string $sub, string $email): TestResponse
 }
 
 test('a guest intent is stored and sends them to the login', function () {
-    $this->post(route('proposals.intent', $this->proposal))->assertRedirect(route('login'));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]))->assertRedirect(route('login'));
 
     expect(session('proposals.vote_intent.proposal_id'))->toBe($this->proposal->id)
         ->and(session('proposals.vote_intent.expires_at'))->toBe(now()->addMinutes(10)->getTimestamp())
-        ->and(session('url.intended'))->toBe('/es/proposals');
+        ->and(session('url.intended'))->toBe('/es/evo/proposals');
 });
 
 test('the intent is executed once after signing in with steam linked', function () {
     $user = User::factory()->withVerifiedEmail()->withSteam('76561198000000600')->create();
 
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
 
-    intentLogin($user)->assertRedirect(url('/es/proposals'));
+    intentLogin($user)->assertRedirect(url('/es/evo/proposals'));
 
     expect(Vote::query()->sole()->proposal_id)->toBe($this->proposal->id)
         ->and(Vote::query()->sole()->steam_id)->toBe('76561198000000600')
         ->and(session()->has('proposals.vote_intent'))->toBeFalse()
-        ->and($this->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.voted'));
+        ->and($this->get(route('es.proposals', ['game' => 'evo']))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.voted'));
 });
 
 test('without steam the intent is kept until steam is linked', function () {
     $user = User::factory()->withVerifiedEmail()->create();
 
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
     intentLogin($user);
 
     expect(Vote::query()->count())->toBe(0)
@@ -119,7 +119,7 @@ test('without steam the intent is kept until steam is linked', function () {
 
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-    intentSteamLink('76561198000000601')->assertRedirect(route('es.proposals'));
+    intentSteamLink('76561198000000601')->assertRedirect(route('es.proposals', ['game' => 'evo']));
 
     expect(Vote::query()->sole()->steam_id)->toBe('76561198000000601')
         ->and(session()->has('proposals.vote_intent'))->toBeFalse();
@@ -128,14 +128,14 @@ test('without steam the intent is kept until steam is linked', function () {
 test('without an identity the intent is kept until google is linked', function () {
     $user = User::factory()->withVerifiedEmail()->create();
 
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
     intentLogin($user);
 
     expect(Vote::query()->count())->toBe(0);
 
     $this->withSession(['auth.password_confirmed_at' => now()->getTimestamp()]);
 
-    intentGoogleCallback('110000000000000000601', 'otra@example.test')->assertRedirect(route('es.proposals'));
+    intentGoogleCallback('110000000000000000601', 'otra@example.test')->assertRedirect(route('es.proposals', ['game' => 'evo']));
 
     $vote = Vote::query()->sole();
 
@@ -145,9 +145,9 @@ test('without an identity the intent is kept until google is linked', function (
 });
 
 test('the intent is executed after signing in with google', function () {
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
 
-    intentGoogleCallback('110000000000000000602', 'nuevo@example.test')->assertRedirect(url('/es/proposals'));
+    intentGoogleCallback('110000000000000000602', 'nuevo@example.test')->assertRedirect(url('/es/evo/proposals'));
 
     expect(Vote::query()->sole()->proposal_id)->toBe($this->proposal->id)
         ->and(Vote::query()->sole()->user_id)->toBe(auth()->id())
@@ -157,7 +157,7 @@ test('the intent is executed after signing in with google', function () {
 test('an expired intent is discarded', function () {
     $user = User::factory()->withVerifiedEmail()->withSteam()->create();
 
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
     $this->travel(10)->minutes();
 
     intentLogin($user);
@@ -169,7 +169,7 @@ test('an expired intent is discarded', function () {
 test('an intent is not executed when the proposal is hidden, gone or the voting closed', function (string $case) {
     $user = User::factory()->withVerifiedEmail()->withSteam()->create();
 
-    $this->post(route('proposals.intent', $this->proposal));
+    $this->post(route('proposals.intent', ['evo', $this->proposal]));
 
     match ($case) {
         'hidden' => $this->proposal->update(['hidden_at' => now()]),

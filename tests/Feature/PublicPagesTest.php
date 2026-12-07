@@ -2,11 +2,16 @@
 
 declare(strict_types=1);
 
+use App\Models\Server;
 use App\Models\User;
 use Inertia\Testing\AssertableInertia as Assert;
 
+beforeEach(function () {
+    Server::factory()->create(['is_active' => true]);
+});
+
 test('the calendar page renders its component with its own translations', function () {
-    $response = $this->get(route('calendar'));
+    $response = $this->get(route('calendar', ['game' => 'evo']));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('calendar'));
 
@@ -14,7 +19,7 @@ test('the calendar page renders its component with its own translations', functi
 });
 
 test('the proposals page renders its component with its own translations', function () {
-    $response = $this->get(route('proposals'));
+    $response = $this->get(route('proposals', ['game' => 'evo']));
 
     $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('proposals'));
 
@@ -25,7 +30,7 @@ test('every public page shares the ui group', function (string $path) {
     $props = $this->get($path)->inertiaProps();
 
     expect($props['translations'])->toHaveKeys(['ui.theme', 'ui.lang', 'ui.tz', 'nav.home']);
-})->with(['/', '/calendar', '/proposals']);
+})->with(['/', '/evo/calendar', '/evo/proposals']);
 
 test('guests share a null user', function () {
     $this->get('/')->assertInertia(fn (Assert $page) => $page->where('auth.user', null));
@@ -41,7 +46,7 @@ test('a signed in user shares only its id and name', function () {
 
 test('responses do not set the retired appearance cookie', function (string $path) {
     $this->get($path)->assertCookieMissing('appearance');
-})->with(['/', '/calendar', '/proposals']);
+})->with(['/', '/evo/calendar', '/evo/proposals']);
 
 test('the page shell applies the stored theme before the first paint', function () {
     $html = $this->get('/')->getContent();

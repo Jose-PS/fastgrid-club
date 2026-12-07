@@ -10,6 +10,7 @@ use App\Actions\Proposals\TargetWeek;
 use App\Actions\Proposals\ViewerAccess;
 use App\Actions\Proposals\WeekPayload;
 use App\Enums\Game;
+use App\Models\Server;
 use App\Models\User;
 use App\Models\Vote;
 use App\Models\Week;
@@ -22,6 +23,7 @@ use Inertia\Response;
 class ProposalsController extends Controller
 {
     public function __invoke(
+        Game $game,
         Request $request,
         Translations $translations,
         TargetWeek $targetWeek,
@@ -31,7 +33,8 @@ class ProposalsController extends Controller
         LastVoting $lastVoting,
     ): Response {
         $now = CarbonImmutable::now();
-        $week = $targetWeek->forPrimary($now);
+        $server = Server::query()->activeOf($game)->firstOrFail();
+        $week = $targetWeek->find($server, $now);
         $proposals = $week === null ? [] : $listing->forWeek($week);
         $isOpen = $week !== null && $week->acceptsVotesAt($now);
 
@@ -43,7 +46,8 @@ class ProposalsController extends Controller
         $ownIds = $access->ownProposalIds($week, $user);
 
         return Inertia::render('proposals', [
-            'pageTranslations' => $translations->forGroups(['props']),
+            'pageTranslations' => $translations->forGroups(['props', 'game', "meta.{$game->value}"]),
+            'game' => $game->value,
             'serverNow' => $weekPayload->iso($now),
             'week' => $week === null ? null : $weekPayload->make($week, $now),
             'total' => count($proposals),
@@ -62,8 +66,8 @@ class ProposalsController extends Controller
                 'vote' => $vote,
                 'proposalLimitReached' => $access->limitReached($state, $ownIds),
             ],
-            'options' => $listing->options(),
-            'lastVote' => $lastVoting->find(Game::Evo),
+            'options' => $game === Game::Acc ? $listing->accOptions() : $listing->options(),
+            'lastVote' => $lastVoting->find($game),
         ]);
     }
 

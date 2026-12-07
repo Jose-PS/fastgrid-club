@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Game;
 use App\Enums\WeekStatus;
 use App\Models\Server;
 use App\Models\Week;
@@ -46,9 +47,10 @@ class StructuredData
     /**
      * @return array<string, mixed>|null
      */
-    public function calendar(string $locale, CarbonImmutable $now): ?array
+    public function calendar(string $locale, CarbonImmutable $now, Game $game = Game::Evo): ?array
     {
-        $events = $this->raceEvents($locale, $now);
+        $server = Server::query()->activeOf($game)->first();
+        $events = $server === null ? [] : $this->raceEvents($locale, $now, $server);
 
         if ($events === []) {
             return null;
@@ -83,14 +85,13 @@ class StructuredData
     /**
      * @return array<int, array<string, mixed>>
      */
-    private function raceEvents(string $locale, CarbonImmutable $now): array
+    private function raceEvents(string $locale, CarbonImmutable $now, Server $server): array
     {
         $limit = $now->addDays(self::UPCOMING_DAYS);
         $currentStart = $this->calendar->weekStartFor($now);
         $weekStarts = [$currentStart, $this->calendar->nextWeekStart($currentStart)];
-        $tracks = $this->trackNames($weekStarts);
-        $canonical = $this->pageMeta->absoluteUrl('calendar', $locale);
-        $server = Server::query()->primary()->first();
+        $tracks = $this->trackNames($server, $weekStarts);
+        $canonical = $this->pageMeta->absoluteUrl('calendar', $locale, ['game' => $server->game]);
         $events = [];
 
         foreach ($weekStarts as $weekStart) {
@@ -99,7 +100,7 @@ class StructuredData
                     continue;
                 }
 
-                $events[] = $this->event($window, $tracks[$weekStart->getTimestamp()] ?? null, $locale, $canonical);
+                $events[] = $this->event($window, $tracks[$weekStart->getTimestamp()] ?? null, $locale, $canonical, $server->game);
 
                 if (count($events) >= self::MAX_EVENTS) {
                     return $events;
@@ -113,15 +114,16 @@ class StructuredData
     /**
      * @return array<string, mixed>
      */
-    private function event(ScheduleWindow $window, ?string $track, string $locale, string $canonical): array
+    private function event(ScheduleWindow $window, ?string $track, string $locale, string $canonical, Game $game): array
     {
         $appName = $this->pageMeta->appName();
+        $replace = ['app' => $appName, 'game' => __('game.'.$game->value, [], $locale)];
 
         return [
             '@type' => 'SportsEvent',
             'name' => $track === null
-                ? __('meta.event.name', ['app' => $appName], $locale)
-                : __('meta.event.nameTrack', ['app' => $appName, 'track' => $track], $locale),
+                ? __('meta.event.name', $replace, $locale)
+                : __('meta.event.nameTrack', [...$replace, 'track' => $track], $locale),
             'startDate' => $this->calendar->iso($window->startsAt),
             'endDate' => $this->calendar->iso($window->endsAt),
             'eventStatus' => 'https://schema.org/EventScheduled',
@@ -144,14 +146,8 @@ class StructuredData
      * @param  array<int, CarbonImmutable>  $weekStarts
      * @return array<int, string>
      */
-    private function trackNames(array $weekStarts): array
+    private function trackNames(Server $server, array $weekStarts): array
     {
-        $server = Server::query()->primary()->first();
-
-        if ($server === null) {
-            return [];
-        }
-
         $names = [];
 
         $server->weeks()

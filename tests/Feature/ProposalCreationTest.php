@@ -33,9 +33,9 @@ test('a user with steam creates a proposal for the voting week', function () {
     $cars = $this->cars->take(2);
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $cars))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $cars))
         ->assertSessionHasNoErrors()
-        ->assertRedirect(route('es.proposals'));
+        ->assertRedirect(route('es.proposals', ['game' => 'evo']));
 
     $proposal = Proposal::query()->sole();
 
@@ -44,12 +44,12 @@ test('a user with steam creates a proposal for the voting week', function () {
         ->and($proposal->track_id)->toBe($this->track->id)
         ->and($proposal->signature)->toBe(Proposal::signatureFor($this->track->id, $cars->pluck('id')->all()))
         ->and($proposal->cars()->pluck('cars.id')->sort()->values()->all())->toBe($cars->pluck('id')->sort()->values()->all())
-        ->and($this->get(route('es.proposals'))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.added'));
+        ->and($this->get(route('es.proposals', ['game' => 'evo']))->inertiaPage()['flash']['toast']['message'])->toBe(__('props.added'));
 });
 
 test('zero cars are rejected with the cars message', function () {
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, []))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, []))
         ->assertSessionHasErrors(['cars' => __('props.errCars')]);
 
     expect(Proposal::query()->count())->toBe(0);
@@ -57,7 +57,7 @@ test('zero cars are rejected with the cars message', function () {
 
 test('more than three cars are accepted', function () {
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars))
         ->assertSessionHasNoErrors();
 
     expect(Proposal::query()->sole()->cars()->count())->toBe(4);
@@ -67,7 +67,7 @@ test('repeated cars are rejected', function () {
     $car = $this->cars->first();
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, [$car, $car]))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, [$car, $car]))
         ->assertSessionHasErrors(['cars' => __('props.errCarsInvalid')]);
 
     expect(Proposal::query()->count())->toBe(0);
@@ -81,7 +81,7 @@ test('a track that is inactive, not proposable or without practice pair is rejec
     };
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($track, $this->cars->take(1)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($track, $this->cars->take(1)))
         ->assertSessionHasErrors(['track_id' => __('props.errTrack')]);
 
     expect(Proposal::query()->count())->toBe(0);
@@ -91,7 +91,7 @@ test('a track with fewer pit slots than the server players is accepted', functio
     $small = Track::factory()->withPracticePair()->create(['max_pit_slot' => 16]);
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($small, $this->cars->take(1)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($small, $this->cars->take(1)))
         ->assertSessionHasNoErrors();
 
     expect(Proposal::query()->sole()->track_id)->toBe($small->id);
@@ -101,7 +101,7 @@ test('a mod or inactive car is rejected', function (string $case) {
     $car = $case === 'mod' ? Car::factory()->mod()->create() : Car::factory()->inactive()->create();
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, [$this->cars->first(), $car]))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, [$this->cars->first(), $car]))
         ->assertSessionHasErrors(['cars' => __('props.errCarsInvalid')]);
 
     expect(Proposal::query()->count())->toBe(0);
@@ -109,7 +109,7 @@ test('a mod or inactive car is rejected', function (string $case) {
 
 test('format fields are ignored and have no columns', function () {
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(1), [
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1), [
             'fmt' => 'laps',
             'val' => 12,
             'laps' => 12,
@@ -132,7 +132,7 @@ test('the weekly quota counts hidden proposals too', function () {
     ]);
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(2)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(2)))
         ->assertSessionHasErrors(['proposal' => __('props.quota')]);
 
     expect(Proposal::query()->count())->toBe(1);
@@ -145,7 +145,7 @@ test('the same track and cars cannot be proposed twice in a week', function () {
     ]);
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(2)->reverse()))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(2)->reverse()))
         ->assertSessionHasErrors(['proposal' => __('props.duplicate')]);
 
     expect(Proposal::query()->count())->toBe(1);
@@ -158,7 +158,7 @@ test('a signature that matches a hidden proposal is blocked with a neutral messa
     ]);
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(2)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(2)))
         ->assertSessionHasErrors(['proposal' => __('props.duplicateHidden')]);
 
     expect(Proposal::query()->count())->toBe(1)
@@ -169,7 +169,7 @@ test('proposals are accepted until the last second of the window', function (str
     $this->travelTo(CarbonImmutable::parse($moment, 'Europe/Madrid'));
 
     $response = $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(1)));
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1)));
 
     if ($accepted) {
         $response->assertSessionHasNoErrors();
@@ -184,10 +184,10 @@ test('proposals are accepted until the last second of the window', function (str
 ]);
 
 test('guests and users without steam nor google cannot propose', function () {
-    $this->postJson(route('proposals.store'), creationPayload($this->track, $this->cars->take(1)))->assertUnauthorized();
+    $this->postJson(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1)))->assertUnauthorized();
 
     $this->actingAs(User::factory()->withVerifiedEmail()->create())
-        ->postJson(route('proposals.store'), creationPayload($this->track, $this->cars->take(1)))
+        ->postJson(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1)))
         ->assertForbidden()
         ->assertJson(['message' => __('props.needsIdentity')]);
 
@@ -196,7 +196,7 @@ test('guests and users without steam nor google cannot propose', function () {
 
 test('a user with only google can propose', function () {
     $this->actingAs(User::factory()->withGoogle()->create())
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(1)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1)))
         ->assertSessionHasNoErrors();
 
     expect(Proposal::query()->count())->toBe(1);
@@ -205,12 +205,12 @@ test('a user with only google can propose', function () {
 test('proposal attempts are rate limited including rejected ones', function () {
     foreach (range(1, 5) as $attempt) {
         $this->actingAs($this->user)
-            ->post(route('proposals.store'), creationPayload($this->track, []))
+            ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, []))
             ->assertSessionHasErrors('cars');
     }
 
     $this->actingAs($this->user)
-        ->post(route('proposals.store'), creationPayload($this->track, $this->cars->take(1)))
+        ->post(route('proposals.store', ['game' => 'evo']), creationPayload($this->track, $this->cars->take(1)))
         ->assertTooManyRequests();
 
     expect(Proposal::query()->count())->toBe(0);

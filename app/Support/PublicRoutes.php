@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use BackedEnum;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 class PublicRoutes
 {
@@ -45,18 +48,34 @@ class PublicRoutes
         return str_starts_with((string) $routeName, self::ALTERNATE_LOCALE.'.') ? self::ALTERNATE_LOCALE : self::DEFAULT_LOCALE;
     }
 
-    public static function path(string $baseName, ?string $locale = null): string
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function path(string $baseName, ?string $locale = null, array $parameters = []): string
     {
-        return route(self::name($baseName, $locale), absolute: false);
-    }
-
-    public static function url(string $baseName, ?string $locale = null): string
-    {
-        return rtrim(config()->string('app.url'), '/').self::path($baseName, $locale);
+        return route(self::name($baseName, $locale), self::scalar($parameters), absolute: false);
     }
 
     /**
-     * @return array{baseName: string, locale: string, query: string}|null
+     * @param  array<string, mixed>  $parameters
+     */
+    public static function url(string $baseName, ?string $locale = null, array $parameters = []): string
+    {
+        return rtrim(config()->string('app.url'), '/').self::path($baseName, $locale, $parameters);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function currentParameters(?Route $route = null): array
+    {
+        $route ??= request()->route();
+
+        return $route instanceof Route ? self::scalar($route->parameters()) : [];
+    }
+
+    /**
+     * @return array{baseName: string, locale: string, parameters: array<string, string>, query: string}|null
      */
     public static function matchReferer(Request $request): ?array
     {
@@ -67,17 +86,33 @@ class PublicRoutes
             return null;
         }
 
-        $path = '/'.trim($parts['path'], '/');
-
-        foreach (self::NAMES as $baseName) {
-            foreach ([self::DEFAULT_LOCALE, self::ALTERNATE_LOCALE] as $locale) {
-                if (self::path($baseName, $locale) === $path) {
-                    return ['baseName' => $baseName, 'locale' => $locale, 'query' => isset($parts['query']) ? '?'.$parts['query'] : ''];
-                }
-            }
+        try {
+            $route = app('router')->getRoutes()->match(Request::create('/'.trim($parts['path'], '/')));
+        } catch (HttpExceptionInterface) {
+            return null;
         }
 
-        return null;
+        $locale = self::localeOf($route->getName());
+
+        if ($locale === null) {
+            return null;
+        }
+
+        return [
+            'baseName' => (string) self::baseName($route->getName()),
+            'locale' => $locale,
+            'parameters' => self::currentParameters($route),
+            'query' => isset($parts['query']) ? '?'.$parts['query'] : '',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $parameters
+     * @return array<string, string>
+     */
+    private static function scalar(array $parameters): array
+    {
+        return array_map(fn (mixed $value): string => $value instanceof BackedEnum ? (string) $value->value : (string) $value, $parameters);
     }
 
     public static function localeFromReferer(Request $request): string

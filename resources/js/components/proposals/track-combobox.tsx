@@ -4,6 +4,7 @@ import { useT } from '@/hooks/use-t';
 import { searchScore } from '@/lib/search';
 import { cn } from '@/lib/utils';
 import type { ProposalTrack } from '@/types/proposals';
+import { Badge } from '../ui/badge';
 import { inputClass } from '../account-styles';
 import {
     Command,
@@ -22,7 +23,7 @@ export function TrackCombobox({
     onChange,
 }: {
     id: string;
-    tracks: ProposalTrack[];
+    tracks: (ProposalTrack & { isDlc?: boolean })[];
     value: number | '';
     invalid: boolean;
     onChange: (trackId: number) => void;
@@ -52,6 +53,11 @@ export function TrackCombobox({
                         {selected ? (
                             <>
                                 {selected.display}
+                                {selected.isDlc ? (
+                                    <Badge variant="outline" className="ml-1.5">
+                                        {t('props.dlc')}
+                                    </Badge>
+                                ) : null}
                                 <span className="ml-1.5 text-xs text-muted">
                                     {t('props.pits', {
                                         n: selected.maxPitSlot,
@@ -100,6 +106,11 @@ export function TrackCombobox({
                                 <span className="min-w-0 flex-1">
                                     {track.display}
                                 </span>
+                                {track.isDlc ? (
+                                    <Badge variant="outline">
+                                        {t('props.dlc')}
+                                    </Badge>
+                                ) : null}
                                 <span className="text-xs text-muted">
                                     {t('props.pits', { n: track.maxPitSlot })}
                                 </span>

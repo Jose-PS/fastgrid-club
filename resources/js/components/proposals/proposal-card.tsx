@@ -1,11 +1,13 @@
 import { Check, Vote } from 'lucide-react';
 import { CarLabel } from '@/components/car-label';
 import { useT } from '@/hooks/use-t';
+import { isDlcCategory } from '@/lib/acc-categories';
 import { votePercentage } from '@/lib/proposal-form';
 import { styleRef } from '@/lib/style-ref';
 import { cn } from '@/lib/utils';
 import type { ProposalItem, ProposalViewer } from '@/types/proposals';
 import { secondaryButtonClass } from '../account-styles';
+import { Badge } from '../ui/badge';
 
 export function ProposalCard({
     proposal,
@@ -59,16 +61,27 @@ export function ProposalCard({
                         {t('props.pits', { n: proposal.track.maxPitSlot })}
                     </span>
                 </h3>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                    {proposal.cars.map((car) => (
-                        <li
-                            key={car.id}
-                            className="rounded-sm border border-border-strong px-2 py-0.5 text-sm"
-                        >
-                            <CarLabel name={car.displayName} />
-                        </li>
-                    ))}
-                </ul>
+                {proposal.category ? (
+                    <p className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-sm border border-border-strong px-2 py-0.5 text-sm">
+                            {t(`props.group.${proposal.category}`)}
+                        </span>
+                        {isDlcCategory(proposal.category) ? (
+                            <Badge variant="outline">{t('props.dlc')}</Badge>
+                        ) : null}
+                    </p>
+                ) : (
+                    <ul className="mt-2 flex flex-wrap gap-1.5">
+                        {proposal.cars.map((car) => (
+                            <li
+                                key={car.id}
+                                className="rounded-sm border border-border-strong px-2 py-0.5 text-sm"
+                            >
+                                <CarLabel name={car.displayName} />
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 <p className="mt-2 text-[13px] text-muted">
                     {t('props.by')} {proposal.author ?? t('props.deletedUser')}
                 </p>

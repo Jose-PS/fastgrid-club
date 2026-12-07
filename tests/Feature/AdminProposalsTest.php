@@ -30,7 +30,7 @@ beforeEach(function () {
 
 function publicProposalIds(): array
 {
-    return collect(test()->get(route('proposals'))->inertiaProps()['proposals'])->pluck('id')->all();
+    return collect(test()->get(route('proposals', ['game' => 'evo']))->inertiaProps()['proposals'])->pluck('id')->all();
 }
 
 test('guests and non admins get not found on every proposal route', function () {

@@ -9,6 +9,7 @@ use App\Actions\Auth\LoginRedirect;
 use App\Actions\Auth\RecentConfirmation;
 use App\Actions\Auth\SignInWithGoogle;
 use App\Actions\Proposals\VoteIntent;
+use App\Enums\Game;
 use App\Enums\GoogleLinkResult;
 use App\Enums\GoogleSignInRejection;
 use App\Enums\IdentityProvider;
@@ -91,7 +92,7 @@ class GoogleController extends Controller
         $request->session()->regenerate();
 
         if ($voteIntent->apply($currentUser)?->counted() === true) {
-            return redirect()->route(PublicRoutes::name('proposals'));
+            return redirect()->route(PublicRoutes::name('proposals'), ['game' => Game::Evo->value]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('account.methods.linked.google')]);

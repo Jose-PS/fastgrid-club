@@ -2,7 +2,8 @@ import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Check } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { sectionClass } from '@/components/account-styles';
+import { gameKickerClass, sectionClass } from '@/components/account-styles';
+import { AccProposalForm } from '@/components/proposals/acc-proposal-form';
 import { CarPicker } from '@/components/proposals/car-picker';
 import { LockBlock } from '@/components/proposals/lock-block';
 import { SelectionSummary } from '@/components/proposals/selection-summary';
@@ -14,10 +15,12 @@ import { formatDate } from '@/lib/datetime';
 import { hasValidCarCount } from '@/lib/proposal-form';
 import { store } from '@/routes/proposals';
 import type {
+    AccProposalOptions,
     Catalog,
     CatalogCar,
     CatalogTrack,
     CatalogViewer,
+    GameKey,
     ProposalWeek,
 } from '@/types/proposals';
 
@@ -35,7 +38,136 @@ function weekRange(week: ProposalWeek, locale: string): string {
     return `${formatDate(first, locale, SHORT_DATE)} – ${formatDate(last, locale, SHORT_DATE)}`;
 }
 
+type NewProposalProps = {
+    game: GameKey;
+    week: ProposalWeek | null;
+    viewer: CatalogViewer;
+    catalog?: Catalog;
+    options?: AccProposalOptions;
+};
+
 export default function NewProposal({
+    game,
+    week,
+    viewer,
+    catalog,
+    options,
+}: NewProposalProps) {
+    if (game === 'acc' && options) {
+        return <AccNewProposal week={week} viewer={viewer} options={options} />;
+    }
+
+    return catalog ? (
+        <EvoNewProposal week={week} viewer={viewer} catalog={catalog} />
+    ) : null;
+}
+
+function ClosedNotice({
+    week,
+    viewer,
+}: {
+    week: ProposalWeek | null;
+    viewer: CatalogViewer;
+}) {
+    const t = useT();
+    const isOpen = week?.isOpen === true;
+
+    return (
+        <section className={sectionClass}>
+            {viewer.state !== 'ready' && isOpen ? (
+                <LockBlock state={viewer.state} />
+            ) : (
+                <p role="status" className="text-muted">
+                    {week === null
+                        ? t('props.noWeek')
+                        : !isOpen
+                          ? t('props.closed')
+                          : t('props.quota')}
+                </p>
+            )}
+        </section>
+    );
+}
+
+function PageHeader({
+    game,
+    week,
+    title,
+    sub,
+}: {
+    game: GameKey;
+    week: ProposalWeek | null;
+    title: string;
+    sub: string;
+}) {
+    const t = useT();
+    const { proposals } = usePublicRoutes();
+    const { locale } = usePage<{ locale: string }>().props;
+
+    return (
+        <>
+            <Head title={t(`meta.${game}.proposalsCreate.title`)} />
+            <div className="grid gap-2">
+                <Link
+                    href={proposals().url}
+                    className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-muted transition-colors duration-150 ease-out hover:text-fg"
+                >
+                    <ArrowLeft className="size-4" aria-hidden="true" />
+                    {t('props.back')}
+                </Link>
+                <p className={gameKickerClass}>{t(`game.${game}`)}</p>
+                <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
+                    {title}
+                </h1>
+                <p className="text-muted">
+                    {sub}
+                    {week
+                        ? ` ${t('props.sub', { range: weekRange(week, locale) })}`
+                        : ''}
+                </p>
+            </div>
+        </>
+    );
+}
+
+function AccNewProposal({
+    week,
+    viewer,
+    options,
+}: {
+    week: ProposalWeek | null;
+    viewer: CatalogViewer;
+    options: AccProposalOptions;
+}) {
+    const t = useT();
+    const canSubmit =
+        week?.isOpen === true &&
+        viewer.state === 'ready' &&
+        !viewer.proposalLimitReached;
+
+    return (
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+            <PageHeader
+                game="acc"
+                week={week}
+                title={t('props.newAccTitle')}
+                sub={t('props.newAccSub')}
+            />
+            {canSubmit ? (
+                <section className={sectionClass}>
+                    <AccProposalForm
+                        options={options}
+                        idPrefix="new-proposal"
+                    />
+                </section>
+            ) : (
+                <ClosedNotice week={week} viewer={viewer} />
+            )}
+        </div>
+    );
+}
+
+function EvoNewProposal({
     week,
     viewer,
     catalog,
@@ -45,8 +177,6 @@ export default function NewProposal({
     catalog: Catalog;
 }) {
     const t = useT();
-    const { proposals } = usePublicRoutes();
-    const { locale } = usePage<{ locale: string }>().props;
     const form = useForm<{ track_id: number | null; cars: number[] }>({
         track_id: null,
         cars: [],
@@ -83,31 +213,18 @@ export default function NewProposal({
         }
 
         form.clearErrors();
-        form.post(store().url, { preserveScroll: true });
+        form.post(store({ game: 'evo' }).url, { preserveScroll: true });
     };
 
     return (
         <>
-            <Head title={t('props.newTitle')} />
             <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
-                <div className="grid gap-2">
-                    <Link
-                        href={proposals().url}
-                        className="inline-flex min-h-11 items-center gap-2 justify-self-start text-sm font-semibold text-muted transition-colors duration-150 ease-out hover:text-fg"
-                    >
-                        <ArrowLeft className="size-4" aria-hidden="true" />
-                        {t('props.back')}
-                    </Link>
-                    <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-[1.05] font-bold tracking-[-0.03em]">
-                        {t('props.newTitle')}
-                    </h1>
-                    <p className="text-muted">
-                        {t('props.newSub')}
-                        {week
-                            ? ` ${t('props.sub', { range: weekRange(week, locale) })}`
-                            : ''}
-                    </p>
-                </div>
+                <PageHeader
+                    game="evo"
+                    week={week}
+                    title={t('props.newTitle')}
+                    sub={t('props.newSub')}
+                />
 
                 {canSubmit ? (
                     <form
@@ -184,19 +301,7 @@ export default function NewProposal({
                 />
 
                 {!canSubmit ? (
-                    <section className={sectionClass}>
-                        {viewer.state !== 'ready' && isOpen ? (
-                            <LockBlock state={viewer.state} />
-                        ) : (
-                            <p role="status" className="text-muted">
-                                {week === null
-                                    ? t('props.noWeek')
-                                    : !isOpen
-                                      ? t('props.closed')
-                                      : t('props.quota')}
-                            </p>
-                        )}
-                    </section>
+                    <ClosedNotice week={week} viewer={viewer} />
                 ) : null}
             </div>
         </>

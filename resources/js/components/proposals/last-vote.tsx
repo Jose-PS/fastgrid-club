@@ -9,7 +9,25 @@ import { cn } from '@/lib/utils';
 import { weekRange } from '@/lib/week-range';
 import type { LastVote, ProposalCar } from '@/types/proposals';
 
-function CarChips({ cars }: { cars: ProposalCar[] }) {
+function CarChips({
+    cars,
+    category,
+}: {
+    cars: ProposalCar[];
+    category?: string;
+}) {
+    const t = useT();
+
+    if (category) {
+        return (
+            <p className="mt-2 flex flex-wrap gap-1.5">
+                <span className="rounded-sm border border-border-strong px-2 py-0.5 text-sm">
+                    {t(`props.group.${category}`)}
+                </span>
+            </p>
+        );
+    }
+
     return (
         <ul className="mt-2 flex flex-wrap gap-1.5">
             {cars.map((car) => (
@@ -79,7 +97,7 @@ export function LastVoteBlock({ lastVote }: { lastVote: LastVote }) {
                             {t('props.pits', { n: winner.track.maxPitSlot })}
                         </span>
                     </h3>
-                    <CarChips cars={winner.cars} />
+                    <CarChips cars={winner.cars} category={winner.category} />
                     <p className="mt-2 mono text-[15px]">
                         <b>{winner.votes}</b> {t('props.votes')}
                     </p>
@@ -97,7 +115,10 @@ export function LastVoteBlock({ lastVote }: { lastVote: LastVote }) {
                                     })}
                                 </span>
                             </h3>
-                            <CarChips cars={lastVote.config.cars} />
+                            <CarChips
+                                cars={lastVote.config.cars}
+                                category={lastVote.config.category}
+                            />
                         </>
                     ) : null}
                 </div>
@@ -133,7 +154,10 @@ export function LastVoteBlock({ lastVote }: { lastVote: LastVote }) {
                                         <h4 className="font-semibold">
                                             {item.track.display}
                                         </h4>
-                                        <CarChips cars={item.cars} />
+                                        <CarChips
+                                            cars={item.cars}
+                                            category={item.category}
+                                        />
                                     </div>
                                     <div className="col-start-2 flex items-center gap-2.5">
                                         <div

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Game;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Route;
 
@@ -11,9 +12,9 @@ class PageMeta
 {
     private const PAGES = [
         'home' => ['title' => null, 'description' => 'meta.home.description'],
-        'calendar' => ['title' => 'cal.title', 'description' => 'meta.calendar.description'],
-        'proposals' => ['title' => 'props.title', 'description' => 'meta.proposals.description'],
-        'proposals.create' => ['title' => 'props.newTitle', 'description' => 'meta.proposalsCreate.description'],
+        'calendar' => ['title' => 'calendar.title', 'description' => 'calendar.description'],
+        'proposals' => ['title' => 'proposals.title', 'description' => 'proposals.description'],
+        'proposals.create' => ['title' => 'proposalsCreate.title', 'description' => 'proposalsCreate.description'],
         'donate' => ['title' => 'donate.pageTitle', 'description' => 'meta.donate.description'],
         'login' => ['title' => 'login.title', 'description' => 'meta.login.description'],
     ];
@@ -23,12 +24,27 @@ class PageMeta
         'en' => 'en_US',
     ];
 
+    private const GAME_PAGES = ['calendar', 'proposals', 'proposals.create'];
+
     /**
      * @return array<int, string>
      */
     public static function sitemapRoutes(): array
     {
-        return ['home', 'calendar', 'proposals'];
+        return ['home'];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function sitemapGameRoutes(): array
+    {
+        return ['calendar', 'proposals'];
+    }
+
+    public static function isGamePage(string $routeName): bool
+    {
+        return in_array($routeName, self::GAME_PAGES, true);
     }
 
     public function appName(): string
@@ -36,24 +52,28 @@ class PageMeta
         return config()->string('app.name');
     }
 
-    public function absoluteUrl(string $routeName, ?string $locale = null): string
+    /**
+     * @param  array<string, mixed>  $parameters
+     */
+    public function absoluteUrl(string $routeName, ?string $locale = null, array $parameters = []): string
     {
         if (PublicRoutes::isPublic($routeName)) {
-            return PublicRoutes::url((string) PublicRoutes::baseName($routeName), $locale);
+            return PublicRoutes::url((string) PublicRoutes::baseName($routeName), $locale, $parameters);
         }
 
         return rtrim(config()->string('app.url'), '/').route($routeName, absolute: false);
     }
 
     /**
+     * @param  array<string, mixed>  $parameters
      * @return array<string, string>
      */
-    public function alternates(string $routeName): array
+    public function alternates(string $routeName, array $parameters = []): array
     {
         return [
-            'en' => $this->absoluteUrl($routeName, 'en'),
-            'es' => $this->absoluteUrl($routeName, 'es'),
-            'x-default' => $this->absoluteUrl($routeName, 'en'),
+            'en' => $this->absoluteUrl($routeName, 'en', $parameters),
+            'es' => $this->absoluteUrl($routeName, 'es', $parameters),
+            'x-default' => $this->absoluteUrl($routeName, 'en', $parameters),
         ];
     }
 
@@ -62,13 +82,13 @@ class PageMeta
         return rtrim(config()->string('app.url'), '/').'/og-image.png';
     }
 
-    public function title(?string $routeName): string
+    public function title(?string $routeName, ?Game $game = null): string
     {
         if ($routeName === null || ! isset(self::PAGES[$routeName])) {
             return $this->appName();
         }
 
-        $key = self::PAGES[$routeName]['title'];
+        $key = $this->key($routeName, 'title', $game);
 
         if ($key === null) {
             return $this->appName().' - '.__('hero.h1');
@@ -80,6 +100,19 @@ class PageMeta
     public function currentRouteName(): ?string
     {
         return Route::currentRouteName();
+    }
+
+    public function currentGame(): ?Game
+    {
+        return Game::tryFrom(PublicRoutes::currentParameters()['game'] ?? '');
+    }
+
+    /** Game pages read their copy from meta.{game}.*, the rest from the key as is. */
+    private function key(string $routeName, string $field, ?Game $game): ?string
+    {
+        $key = self::PAGES[$routeName][$field];
+
+        return self::isGamePage($routeName) && $key !== null ? 'meta.'.($game ?? Game::Evo)->value.'.'.$key : $key;
     }
 
     /**
@@ -95,14 +128,16 @@ class PageMeta
 
         $locale = app()->getLocale();
         $isHome = $routeName === 'home';
-        $title = $this->title($routeName);
-        $description = __(self::PAGES[$routeName]['description']);
+        $game = self::isGamePage($routeName) ? ($this->currentGame() ?? Game::Evo) : null;
+        $parameters = $game === null ? [] : ['game' => $game];
+        $title = $this->title($routeName, $game);
+        $description = __((string) $this->key($routeName, 'description', $game));
 
         return [
             'title' => $title,
             'description' => $description,
-            'canonical' => $this->absoluteUrl($routeName, $locale),
-            'alternates' => PublicRoutes::isPublic($routeName) ? $this->alternates($routeName) : [],
+            'canonical' => $this->absoluteUrl($routeName, $locale, $parameters),
+            'alternates' => PublicRoutes::isPublic($routeName) ? $this->alternates($routeName, $parameters) : [],
             'siteName' => $this->appName(),
             'locale' => self::OG_LOCALES[$locale] ?? self::OG_LOCALES['en'],
             'image' => $this->imageUrl(),
@@ -110,7 +145,7 @@ class PageMeta
             'ogDescription' => $isHome ? __('hero.h1') : $description,
             'jsonLd' => match ($routeName) {
                 'home' => app(StructuredData::class)->home($locale),
-                'calendar' => app(StructuredData::class)->calendar($locale, CarbonImmutable::now()),
+                'calendar' => app(StructuredData::class)->calendar($locale, CarbonImmutable::now(), $game ?? Game::Evo),
                 default => null,
             },
         ];

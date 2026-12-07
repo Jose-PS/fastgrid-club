@@ -6,6 +6,7 @@ use App\Console\Commands\SeoIndexNow;
 use App\Models\DonationMethod;
 use App\Models\Proposal;
 use App\Models\ScheduleVersion;
+use App\Models\Server;
 use App\Models\Vote;
 use App\Models\Week;
 use App\Support\SitemapEntries;
@@ -59,14 +60,14 @@ test('the lastmod of a page is the latest updated_at of the data it shows', func
 
     $entries = app(SitemapEntries::class);
 
-    expect($entries->lastmod('proposals')?->equalTo($recent))->toBeTrue()
-        ->and($entries->lastmod('calendar')?->equalTo($old))->toBeTrue();
+    expect($entries->lastmod('proposals', $week->server)?->equalTo($recent))->toBeTrue()
+        ->and($entries->lastmod('calendar', $week->server)?->equalTo($old))->toBeTrue();
 });
 
 test('the sitemap shows lastmod only for pages with data', function () {
     $empty = $this->get('/sitemap.xml')->getContent();
     expect($empty)->not->toContain('<lastmod>');
-    expect(app(SitemapEntries::class)->lastmod('proposals'))->toBeNull();
+    expect(app(SitemapEntries::class)->lastmod('proposals', Server::factory()->create()))->toBeNull();
 
     $week = Week::factory()->create();
     Week::query()->whereKey($week->id)->update(['updated_at' => '2026-02-02 12:00:00']);
@@ -111,8 +112,8 @@ test('the command sends all urls the first time and only changed ones afterwards
         $urls = $request['urlList'];
 
         return in_array('https://fastgrid.club/', $urls, true)
-            && in_array('https://fastgrid.club/es/calendar', $urls, true)
-            && ! in_array('https://fastgrid.club/proposals', $urls, true);
+            && in_array('https://fastgrid.club/es/evo/calendar', $urls, true)
+            && ! in_array('https://fastgrid.club/evo/proposals', $urls, true);
     });
 });
 

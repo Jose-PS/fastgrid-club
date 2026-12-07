@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\Game;
 use App\Http\Controllers\HealthzController;
 use App\Http\Controllers\StatusController;
 use App\Http\Middleware\EnsureSessionIsCurrent;
@@ -36,6 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
         then: function (): void {
             Route::get('/healthz', HealthzController::class)->name('healthz');
             Route::get('/api/estado', StatusController::class)->middleware('throttle:status')->name('api.status');
+            Route::get('/api/estado/{game}', StatusController::class)
+                ->whereIn('game', array_column(Game::cases(), 'value'))
+                ->middleware('throttle:status')
+                ->name('api.status.game');
             Route::fallback(function (Request $request): never {
                 $allowed = [];
 

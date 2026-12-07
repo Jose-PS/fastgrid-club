@@ -112,7 +112,7 @@ test('turning a track off removes it from the options and from proposal validati
         ->and(app(ProposalListing::class)->options()['tracks'])->toBe([]);
 
     $this->actingAs($proposer)
-        ->post(route('proposals.store'), ['track_id' => $track->id, 'cars' => $cars->pluck('id')->all()])
+        ->post(route('proposals.store', ['game' => 'evo']), ['track_id' => $track->id, 'cars' => $cars->pluck('id')->all()])
         ->assertSessionHasErrors('track_id');
 
     $log = AuditLog::query()->where('action', 'catalog.track_proposable')->sole();
@@ -138,7 +138,7 @@ test('turning a car off removes it from the options and from proposal validation
     expect(collect(app(ProposalListing::class)->options()['cars'])->pluck('id')->all())->toBe([$cars[1]->id]);
 
     $this->actingAs($proposer)
-        ->post(route('proposals.store'), ['track_id' => $track->id, 'cars' => [$cars[0]->id]])
+        ->post(route('proposals.store', ['game' => 'evo']), ['track_id' => $track->id, 'cars' => [$cars[0]->id]])
         ->assertSessionHasErrors('cars');
 
     $log = AuditLog::query()->where('action', 'catalog.car_proposable')->sole();

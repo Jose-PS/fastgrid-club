@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 test('public pages stay within their query budget', function (string $path, int $budget) {
+    Server::factory()->create();
+
     DB::flushQueryLog();
     DB::enableQueryLog();
 
@@ -23,19 +25,20 @@ test('public pages stay within their query budget', function (string $path, int 
     expect($queries)->toBeLessThanOrEqual($budget);
 })->with([
     'home' => ['/', 10],
-    'calendar' => ['/calendar', 8],
-    'proposals' => ['/proposals', 12],
-    'proposals create' => ['/proposals/new', 12],
+    'calendar' => ['/evo/calendar', 8],
+    'proposals' => ['/evo/proposals', 12],
+    'proposals create' => ['/evo/proposals/new', 12],
 ]);
 
 test('public pages make no outgoing requests', function (string $path) {
+    Server::factory()->create();
     Http::preventStrayRequests();
     Http::fake();
 
     $this->get($path)->assertOk();
 
     Http::assertNothingSent();
-})->with(['/', '/calendar', '/proposals', '/proposals/new']);
+})->with(['/', '/evo/calendar', '/evo/proposals', '/evo/proposals/new']);
 
 test('the home page with a configured week stays within its query budget', function () {
     $server = Server::factory()->create(['is_active' => true]);

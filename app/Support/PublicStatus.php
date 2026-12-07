@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\Game;
 use App\Enums\ServerSession as EnumsServerSession;
 use App\Enums\ServerStatus;
 use App\Enums\WeekStatus;
@@ -22,9 +23,9 @@ final class PublicStatus
         private readonly IngameName $ingameName,
     ) {}
 
-    public function activeServer(): ?Server
+    public function activeServer(Game $game = Game::Evo): ?Server
     {
-        return Server::query()->primary()->first();
+        return Server::query()->activeOf($game)->first();
     }
 
     public function currentWeek(?Server $server, CarbonImmutable $now, bool $withCars = false): ?Week

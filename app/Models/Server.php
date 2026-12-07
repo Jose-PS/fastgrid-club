@@ -66,7 +66,16 @@ class Server extends Model
     #[Scope]
     protected function primary(Builder $query): void
     {
-        $query->where('is_active', true)->where('game', Game::Evo)->orderBy('id');
+        $this->activeOf($query, Game::Evo);
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
+    protected function activeOf(Builder $query, Game $game): void
+    {
+        $query->where('is_active', true)->where('game', $game)->orderBy('id');
     }
 
     /**

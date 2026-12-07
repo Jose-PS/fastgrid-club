@@ -119,7 +119,7 @@ test('the proposal limit counts per server week, so a user can propose in evo an
 });
 
 test('a user votes in the evo and the acc week of the same calendar week', function () {
-    $evoProposal = Proposal::factory()->create(['week_id' => $this->evoWeek->id]);
+    $evoProposal = Proposal::factory()->create(['week_id' => $this->evoWeek->id, 'user_id' => $this->user->id]);
     $accProposal = accProposal($this->accWeek, 0);
     $castVote = app(CastVote::class);
 
@@ -128,12 +128,11 @@ test('a user votes in the evo and the acc week of the same calendar week', funct
         ->and(Vote::query()->where('user_id', $this->user->id)->count())->toBe(2);
 });
 
-test('the target week belongs to the server asked for and the public one stays on evo', function () {
+test('the target week belongs to the server asked for', function () {
     $target = app(TargetWeek::class);
 
     expect($target->find($this->acc)?->id)->toBe($this->accWeek->id)
-        ->and($target->find($this->evo)?->id)->toBe($this->evoWeek->id)
-        ->and($target->forPrimary()?->id)->toBe($this->evoWeek->id);
+        ->and($target->find($this->evo)?->id)->toBe($this->evoWeek->id);
 });
 
 test('weeks:ensure creates the current and next acc weeks', function () {
@@ -197,4 +196,54 @@ test('an acc week without votes nor default config stays without circuit', funct
     expect($week->track_id)->toBeNull()
         ->and($week->category)->toBeNull()
         ->and($week->config_source)->toBe(ConfigSource::Fallback);
+});
+
+test('a user proposes a circuit and category in acc through the game routes', function () {
+    $this->actingAs($this->user)
+        ->post(route('proposals.store', ['game' => 'acc']), ['track_id' => $this->accTrack->id, 'category' => 'GT3'])
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('es.proposals', ['game' => 'acc']));
+
+    $proposal = Proposal::query()->sole();
+
+    expect($proposal->week_id)->toBe($this->accWeek->id)
+        ->and($proposal->category)->toBe(AccCarClass::Gt3)
+        ->and($proposal->signature)->toBe(Proposal::accSignatureFor($this->accTrack->id, AccCarClass::Gt3));
+});
+
+test('an acc proposal without a valid circuit or category is rejected', function (array $payload, string $field) {
+    $this->actingAs($this->user)
+        ->post(route('proposals.store', ['game' => 'acc']), $payload)
+        ->assertSessionHasErrors($field);
+
+    expect(Proposal::query()->count())->toBe(0);
+})->with([
+    'unknown circuit' => [['track_id' => 999999, 'category' => 'GT3'], 'track_id'],
+    'missing category' => [['track_id' => 1], 'category'],
+]);
+
+test('a user votes an acc proposal through the game routes', function () {
+    $proposal = accProposal($this->accWeek, 0);
+
+    $this->actingAs($this->user)
+        ->post(route('proposals.vote', ['game' => 'acc', 'proposal' => $proposal]))
+        ->assertSessionHasNoErrors();
+
+    expect(Vote::query()->sole()->proposal_id)->toBe($proposal->id);
+});
+
+test('an evo proposal is not found through the acc routes', function () {
+    $evoProposal = Proposal::factory()->create(['week_id' => $this->evoWeek->id, 'user_id' => $this->user->id]);
+
+    $this->actingAs($this->user)->post(route('proposals.vote', ['game' => 'acc', 'proposal' => $evoProposal]))->assertNotFound();
+    $this->actingAs($this->user)->delete(route('proposals.destroy', ['game' => 'acc', 'proposal' => $evoProposal]))->assertNotFound();
+
+    expect(Vote::query()->count())->toBe(0);
+});
+
+test('the status endpoint of acc answers with the format of the evo one', function () {
+    $evo = $this->getJson('/api/estado')->assertOk()->json();
+    $acc = $this->getJson('/api/estado/acc')->assertOk()->json();
+
+    expect(array_keys($acc))->toBe(array_keys($evo));
 });

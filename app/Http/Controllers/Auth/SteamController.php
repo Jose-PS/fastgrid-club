@@ -10,6 +10,7 @@ use App\Actions\Auth\RecentConfirmation;
 use App\Actions\Auth\SignInWithSteam;
 use App\Actions\Proposals\VoteIntent;
 use App\Auth\SteamProvider;
+use App\Enums\Game;
 use App\Enums\IdentityProvider;
 use App\Enums\SteamLinkResult;
 use App\Http\Controllers\Controller;
@@ -86,7 +87,7 @@ class SteamController extends Controller
         $request->session()->regenerate();
 
         if ($voteIntent->apply($currentUser)?->counted() === true) {
-            return redirect()->route(PublicRoutes::name('proposals'));
+            return redirect()->route(PublicRoutes::name('proposals'), ['game' => Game::Evo->value]);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('account.methods.linked.steam')]);

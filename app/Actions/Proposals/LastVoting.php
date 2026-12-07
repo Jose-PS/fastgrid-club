@@ -29,8 +29,8 @@ class LastVoting
      *     week: array{id: int, startsAt: string, endsAt: string},
      *     source: string,
      *     winnerId: int|null,
-     *     config: array{track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, maxPlayers: int|null}|null,
-     *     ranking: array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int}>,
+     *     config: array{track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, maxPlayers: int|null, category?: string}|null,
+     *     ranking: array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int, category?: string}>,
      *     totalVotes: int
      * }|null
      */
@@ -62,8 +62,8 @@ class LastVoting
      *     week: array{id: int, startsAt: string, endsAt: string},
      *     source: string,
      *     winnerId: int|null,
-     *     config: array{track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, maxPlayers: int|null}|null,
-     *     ranking: array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int}>,
+     *     config: array{track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, maxPlayers: int|null, category?: string}|null,
+     *     ranking: array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int, category?: string}>,
      *     totalVotes: int
      * }
      */
@@ -87,6 +87,7 @@ class LastVoting
                 ],
                 'cars' => $this->cars($week->getAttribute('cars_json')),
                 'maxPlayers' => $week->max_players,
+                ...($week->category === null ? [] : ['category' => $week->category->value]),
             ],
             'ranking' => $ranking,
             'totalVotes' => array_sum(array_column($ranking, 'votes')),
@@ -94,7 +95,7 @@ class LastVoting
     }
 
     /**
-     * @return array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int}>
+     * @return array<int, array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, votes: int, category?: string}>
      */
     private function ranking(Week $week): array
     {
@@ -102,7 +103,7 @@ class LastVoting
             ->join('tracks', 'tracks.id', '=', 'proposals.track_id')
             ->where('proposals.week_id', $week->id)
             ->whereNull('proposals.hidden_at')
-            ->select(['proposals.id', 'tracks.display as track_display', 'tracks.max_pit_slot as track_max_pit_slot'])
+            ->select(['proposals.id', 'proposals.category', 'tracks.display as track_display', 'tracks.max_pit_slot as track_max_pit_slot'])
             ->selectRaw(self::PROPOSAL_CARS.' as cars_json')
             ->withCount('votes')
             ->orderByDesc('votes_count')
@@ -119,6 +120,7 @@ class LastVoting
                 ],
                 'cars' => $this->cars($proposal->getAttribute('cars_json')),
                 'votes' => (int) $proposal->votes_count,
+                ...($proposal->category === null ? [] : ['category' => $proposal->category->value]),
             ])
             ->all();
     }

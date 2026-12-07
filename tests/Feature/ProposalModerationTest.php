@@ -25,7 +25,7 @@ beforeEach(function () {
 
 function proposalListIds(): array
 {
-    return collect(test()->get(route('proposals'))->inertiaProps()['proposals'])->pluck('id')->all();
+    return collect(test()->get(route('proposals', ['game' => 'evo']))->inertiaProps()['proposals'])->pluck('id')->all();
 }
 
 test('an admin hides a proposal with a reason and shows it again', function () {
@@ -75,7 +75,7 @@ test('a vote in a hidden proposal stops counting but is kept', function () {
 
     app(HideProposal::class)->handle($this->admin, $this->proposal, 'spam');
 
-    $props = $this->get(route('proposals'))->inertiaProps();
+    $props = $this->get(route('proposals', ['game' => 'evo']))->inertiaProps();
 
     expect(collect($props['proposals'])->pluck('votes', 'id')->all())->toBe([$other->id => 1])
         ->and(Vote::query()->where('proposal_id', $this->proposal->id)->count())->toBe(2);

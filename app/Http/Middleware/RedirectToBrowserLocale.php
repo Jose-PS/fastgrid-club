@@ -63,6 +63,6 @@ class RedirectToBrowserLocale
     {
         $query = $request->getQueryString();
 
-        return PublicRoutes::path($baseName, PublicRoutes::ALTERNATE_LOCALE).($query === null ? '' : '?'.$query);
+        return PublicRoutes::path($baseName, PublicRoutes::ALTERNATE_LOCALE, PublicRoutes::currentParameters()).($query === null ? '' : '?'.$query);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AccCarClass;
+use App\Enums\Game;
 use Database\Factories\ProposalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -68,6 +69,14 @@ class Proposal extends Model
     public function isHidden(): bool
     {
         return $this->hidden_at !== null;
+    }
+
+    public function isOfGame(Game $game): bool
+    {
+        return Server::query()
+            ->whereKey(Week::query()->whereKey($this->week_id)->select('server_id'))
+            ->where('game', $game)
+            ->exists();
     }
 
     public function hasVotesFromOthers(int $userId): bool

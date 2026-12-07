@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Enums\Game;
 use App\Enums\WeekStatus;
 use App\Models\Server;
 use App\Models\Week;
@@ -16,23 +17,22 @@ use Inertia\Response;
 
 class CalendarController extends Controller
 {
-    public function __invoke(Translations $translations, WeekCalendar $calendar): Response
+    public function __invoke(Game $game, Translations $translations, WeekCalendar $calendar): Response
     {
         $now = CarbonImmutable::now();
         $currentStart = $calendar->weekStartFor($now);
         $nextStart = $calendar->nextWeekStart($currentStart);
 
-        $server = Server::query()->primary()->first();
+        $server = Server::query()->activeOf($game)->firstOrFail();
 
-        $stored = $server === null
-            ? collect()
-            : $server->weeks()
-                ->with(['track', 'cars'])
-                ->whereIn('starts_at', [$currentStart, $nextStart])
-                ->get();
+        $stored = $server->weeks()
+            ->with(['track', 'cars'])
+            ->whereIn('starts_at', [$currentStart, $nextStart])
+            ->get();
 
         return Inertia::render('calendar', [
-            'pageTranslations' => $translations->forGroups(['cal', 'strip', 'week']),
+            'pageTranslations' => $translations->forGroups(['cal', 'strip', 'week', 'game', "meta.{$game->value}", 'props.group']),
+            'game' => $game->value,
             'serverNow' => $this->iso($calendar, $now),
             'weeks' => [
                 $this->serialize('current', $currentStart, $this->storedFor($stored, $currentStart), $calendar, $now, $server),
@@ -66,6 +66,7 @@ class CalendarController extends Controller
             'configuration' => $configured ? [
                 'track' => $week->track->display,
                 'cars' => $week->cars->sortBy([['display_name', 'asc'], ['id', 'asc']])->pluck('display_name')->values()->all(),
+                ...($week->category === null ? [] : ['category' => $week->category->value]),
             ] : null,
             'days' => $calendar->scheduleDays($server, $weekStart, $now),
         ];

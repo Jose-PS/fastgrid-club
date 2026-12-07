@@ -231,10 +231,10 @@ test('a vote at the last second counts and one at midnight is rejected', functio
     $late = User::factory()->withSteam('76561198000000902')->create();
 
     $this->travelTo(CarbonImmutable::parse('2026-11-15 23:59:59', 'Europe/Madrid'));
-    $this->actingAs($early)->post(route('proposals.vote', $second))->assertSessionHasNoErrors();
+    $this->actingAs($early)->post(route('proposals.vote', ['evo', $second]))->assertSessionHasNoErrors();
 
     $this->travelTo(CarbonImmutable::parse('2026-11-16 00:00:00', 'Europe/Madrid'));
-    $this->actingAs($late)->post(route('proposals.vote', $second))->assertSessionHasErrors();
+    $this->actingAs($late)->post(route('proposals.vote', ['evo', $second]))->assertSessionHasErrors();
 
     resolveWeek($this->week);
 
@@ -253,7 +253,7 @@ test('no vote after the resolution changes the result', function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-15 23:59:59', 'Europe/Madrid'));
 
     foreach ($voters as $voter) {
-        $this->actingAs($voter)->post(route('proposals.vote', $other));
+        $this->actingAs($voter)->post(route('proposals.vote', ['evo', $other]));
     }
 
     expect(Vote::query()->where('proposal_id', $other->id)->count())->toBe(0)
