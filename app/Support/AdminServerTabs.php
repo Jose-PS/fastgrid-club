@@ -29,9 +29,9 @@ final class AdminServerTabs
         $selected = $acc ?? Server::query()->primary()->first();
 
         return [
-            'items' => Server::query()->orderBy('id')->get()
+            'items' => array_values(Server::query()->orderBy('id')->get()
                 ->map(fn (Server $server): array => ['slug' => $server->slug, 'game' => $server->game->value, 'is_active' => $server->is_active])
-                ->all(),
+                ->all()),
             'selected' => $selected?->slug,
         ];
     }

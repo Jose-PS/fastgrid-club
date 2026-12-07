@@ -95,9 +95,9 @@ final class AccOverridePage
      */
     private function tracks(): array
     {
-        return Track::query()->ofGame(Game::Acc)->where('active', true)->orderBy('display')->orderBy('id')->get()
+        return array_values(Track::query()->ofGame(Game::Acc)->where('active', true)->orderBy('display')->orderBy('id')->get()
             ->map(fn (Track $track): array => ['token' => $track->token, 'display' => $track->display, 'is_dlc' => $track->is_dlc])
-            ->all();
+            ->all());
     }
 
     /**

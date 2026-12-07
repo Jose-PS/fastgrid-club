@@ -57,7 +57,7 @@ class ApplyAccOverride
             return $this->failed($admin, $server, [], $exception->getMessage());
         }
 
-        if (! $driver instanceof AccServerDriver || ! $driver instanceof ServerDriver) {
+        if (! $driver instanceof AccServerDriver) {
             return new ServerOverrideResult(ServerOverrideResult::FAILED, 'the server driver does not support ACC');
         }
 

@@ -7,6 +7,7 @@ namespace App\Http\Requests;
 use App\Enums\AccCarClass;
 use App\Enums\AccSessionType;
 use App\Enums\Game;
+use Closure;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -49,6 +50,9 @@ class StoreAccOverrideRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return array<int, Closure>
+     */
     public function after(): array
     {
         return [
