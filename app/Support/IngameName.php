@@ -36,7 +36,7 @@ final class IngameName
             return $week->category === AccCarClass::FreeForAll ? 'Multiclass' : $week->category->value;
         }
 
-        $cars = $week->cars;
+        $cars = $week->cars->sortBy('id')->values();
 
         if ($cars->isEmpty()) {
             return null;
