@@ -57,6 +57,7 @@ class ChooseWeekWinner
                 Track::query()->findOrFail($proposal->track_id),
                 $proposal->cars()->pluck('cars.id')->all(),
                 [
+                    'category' => $proposal->category,
                     'custom_title' => null,
                     'config_source' => ConfigSource::Admin,
                     'proposal_id' => $proposal->id,

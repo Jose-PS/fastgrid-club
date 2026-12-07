@@ -6,6 +6,7 @@ namespace App\Actions\Catalog;
 
 use App\Actions\Alerts\CloseAlert;
 use App\Actions\Audit\RecordAudit;
+use App\Actions\Proposals\ProposalListing;
 use App\Enums\AlertType;
 use App\Enums\Game;
 use App\Integration\Server\Data\AccCatalog;
@@ -21,6 +22,7 @@ class SyncAccCatalog
     public function __construct(
         private readonly RecordAudit $recordAudit,
         private readonly CloseAlert $closeAlert,
+        private readonly ProposalListing $listing,
     ) {}
 
     public function handle(Server $server, AccCatalog $catalog, ?User $actor = null): CatalogSync
@@ -45,6 +47,7 @@ class SyncAccCatalog
         });
 
         $this->closeAlert->forSubject(AlertType::CatalogStale, $server);
+        $this->listing->forgetCatalog();
 
         return $sync;
     }

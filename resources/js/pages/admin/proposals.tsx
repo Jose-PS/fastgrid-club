@@ -7,6 +7,8 @@ import {
     secondaryButtonClass,
     sectionClass,
 } from '@/components/account-styles';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import { useT } from '@/hooks/use-t';
 import { formatDate } from '@/lib/datetime';
 import { showToast } from '@/lib/toast';
@@ -16,6 +18,7 @@ import { hide, show } from '@/routes/admin/proposals';
 type AdminProposal = {
     id: number;
     track: string;
+    category: string | null;
     cars: string[];
     author: { id: number; name: string } | null;
     votes: number;
@@ -93,7 +96,11 @@ function ProposalRow({ proposal }: { proposal: AdminProposal }) {
                         : t('admin.proposals.stateVisible')}
                 </span>
             </div>
-            <p className="text-sm">{proposal.cars.join(', ')}</p>
+            <p className="text-sm">
+                {proposal.category === null
+                    ? proposal.cars.join(', ')
+                    : t(`admin.accOverride.group.${proposal.category}`)}
+            </p>
             <p className="text-sm text-muted">
                 {proposal.author === null
                     ? t('admin.proposals.noAuthor')
@@ -174,9 +181,11 @@ function ProposalRow({ proposal }: { proposal: AdminProposal }) {
 }
 
 export default function AdminProposals({
+    serverTabs,
     week,
     proposals,
 }: {
+    serverTabs: ServerTabsData;
     week: { id: number; starts_at: string; ends_at: string } | null;
     proposals: AdminProposal[];
 }) {
@@ -188,7 +197,7 @@ export default function AdminProposals({
     };
 
     return (
-        <>
+        <ServerTabs servers={serverTabs}>
             <Head title={t('admin.proposals.title')} />
             <div className="grid gap-7">
                 <div>
@@ -225,6 +234,6 @@ export default function AdminProposals({
                     </ul>
                 )}
             </div>
-        </>
+        </ServerTabs>
     );
 }

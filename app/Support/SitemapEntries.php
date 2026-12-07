@@ -75,7 +75,7 @@ class SitemapEntries
 
     private function proposalsLastmod(): ?CarbonImmutable
     {
-        $week = $this->targetWeek->find();
+        $week = $this->targetWeek->forPrimary();
 
         if ($week === null) {
             return null;

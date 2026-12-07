@@ -8,8 +8,10 @@ use App\Actions\Proposals\ProposalListing;
 use App\Actions\Weeks\ChooseWeekWinner;
 use App\Actions\Weeks\ForceWeek;
 use App\Enums\ConfigSource;
+use App\Enums\Game;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ChooseWeekWinnerRequest;
+use App\Http\Requests\UpdateAccDefaultConfigRequest;
 use App\Http\Requests\UpdateDefaultConfigRequest;
 use App\Models\Car;
 use App\Models\Proposal;
@@ -17,9 +19,11 @@ use App\Models\Server;
 use App\Models\User;
 use App\Models\Week;
 use App\Support\AdminServerStatus;
+use App\Support\AdminServerTabs;
 use App\Support\Translations;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -27,9 +31,10 @@ class WeeksController extends Controller
 {
     private const int LIMIT = 20;
 
-    public function index(Translations $translations, ProposalListing $listing, ForceWeek $forceWeek, AdminServerStatus $status): Response
+    public function index(Request $request, Translations $translations, ProposalListing $listing, ForceWeek $forceWeek, AdminServerStatus $status, AdminServerTabs $tabs): Response
     {
-        $server = Server::query()->primary()->first();
+        $acc = $tabs->requestedAcc($request);
+        $server = $acc ?? Server::query()->primary()->first();
         $now = CarbonImmutable::now();
 
         $weeks = $server === null ? collect() : $server->weeks()
@@ -40,7 +45,10 @@ class WeeksController extends Controller
 
         return Inertia::render('admin/weeks', [
             'pageTranslations' => $translations->forGroups(['admin', 'props']),
+            'serverTabs' => $tabs->props($acc),
+            'server' => $server === null ? null : ['slug' => $server->slug, 'game' => $server->game->value],
             'options' => $listing->options(),
+            'accOptions' => $acc === null ? null : $listing->accOptions(),
             'live' => $server === null ? null : [
                 'players' => $status->live($server, $now)['players'],
                 'paused' => $server->planning_paused,
@@ -53,9 +61,20 @@ class WeeksController extends Controller
     {
         $user = $request->user();
         assert($user instanceof User);
-        $this->ensureActiveServer($week);
+        $this->ensureActiveServer($week, Game::Evo);
 
         $forceWeek->handle($user, $week, $request->integer('track_id'), $request->carIds(), $request->customTitle());
+
+        return back();
+    }
+
+    public function updateAcc(UpdateAccDefaultConfigRequest $request, Week $week, ForceWeek $forceWeek): RedirectResponse
+    {
+        $user = $request->user();
+        assert($user instanceof User);
+        $this->ensureActiveServer($week, Game::Acc);
+
+        $forceWeek->handle($user, $week, $request->integer('track_id'), [], $request->customTitle(), category: $request->category());
 
         return back();
     }
@@ -71,9 +90,13 @@ class WeeksController extends Controller
         return back();
     }
 
-    private function ensureActiveServer(Week $week): void
+    private function ensureActiveServer(Week $week, ?Game $game = null): void
     {
-        abort_unless(Server::query()->whereKey($week->server_id)->where('is_active', true)->exists(), 404);
+        abort_unless(Server::query()
+            ->whereKey($week->server_id)
+            ->where('is_active', true)
+            ->when($game !== null, fn ($query) => $query->where('game', $game))
+            ->exists(), 404);
     }
 
     /**
@@ -93,6 +116,7 @@ class WeeksController extends Controller
             'custom_title' => $week->custom_title,
             'track_id' => $week->track_id,
             'track' => $week->track?->display,
+            'category' => $week->category?->value,
             'car_ids' => $week->cars->pluck('id')->sort()->values()->all(),
             'cars' => $week->cars->sortBy('display_name')->map(fn (Car $car): string => $car->display_name)->values()->all(),
             'is_current' => $week->starts_at <= $now && $now < $week->ends_at,
@@ -102,7 +126,7 @@ class WeeksController extends Controller
     }
 
     /**
-     * @return array<int, array{id: int, track: string, cars: array<int, string>, votes: int}>
+     * @return array<int, array{id: int, track: string, category: string|null, cars: array<int, string>, votes: int}>
      */
     private function candidates(Week $week): array
     {
@@ -117,6 +141,7 @@ class WeeksController extends Controller
             ->map(fn (Proposal $proposal): array => [
                 'id' => $proposal->id,
                 'track' => $proposal->track->display,
+                'category' => $proposal->category?->value,
                 'cars' => $proposal->cars->sortBy('display_name')->map(fn (Car $car): string => $car->display_name)->values()->all(),
                 'votes' => (int) $proposal->votes_count,
             ])

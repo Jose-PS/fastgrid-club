@@ -82,6 +82,15 @@ class Server extends Model
      * @param  Builder<Server>  $query
      */
     #[Scope]
+    protected function withWeeklyVoting(Builder $query): void
+    {
+        $query->whereIn('game', Game::valuesWhere(fn (Game $game): bool => $game->hasWeeklyVoting()));
+    }
+
+    /**
+     * @param  Builder<Server>  $query
+     */
+    #[Scope]
     protected function withWeeklyPlan(Builder $query): void
     {
         $query->whereIn('game', Game::valuesWhere(fn (Game $game): bool => $game->hasWeeklyPlan()));

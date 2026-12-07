@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Proposals;
 
 use App\Enums\ConfigSource;
+use App\Enums\Game;
 use App\Models\Proposal;
 use App\Models\Week;
 use Illuminate\Database\Eloquent\Builder;
@@ -33,11 +34,11 @@ class LastVoting
      *     totalVotes: int
      * }|null
      */
-    public function find(): ?array
+    public function find(Game $game): ?array
     {
         $week = Week::query()
             ->leftJoin('tracks', 'tracks.id', '=', 'weeks.track_id')
-            ->whereHas('server', fn (Builder $query) => $query->where('is_active', true))
+            ->whereHas('server', fn (Builder $query) => $query->where('is_active', true)->where('game', $game))
             ->whereNotNull('weeks.resolved_at')
             ->select(['weeks.*', 'tracks.display as track_display', 'tracks.max_pit_slot as track_max_pit_slot'])
             ->selectRaw(self::WEEK_CARS.' as cars_json')

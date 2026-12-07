@@ -9,6 +9,7 @@ use App\Actions\Proposals\ProposalListing;
 use App\Actions\Proposals\TargetWeek;
 use App\Actions\Proposals\ViewerAccess;
 use App\Actions\Proposals\WeekPayload;
+use App\Enums\Game;
 use App\Models\User;
 use App\Models\Vote;
 use App\Models\Week;
@@ -30,7 +31,7 @@ class ProposalsController extends Controller
         LastVoting $lastVoting,
     ): Response {
         $now = CarbonImmutable::now();
-        $week = $targetWeek->find($now);
+        $week = $targetWeek->forPrimary($now);
         $proposals = $week === null ? [] : $listing->forWeek($week);
         $isOpen = $week !== null && $week->acceptsVotesAt($now);
 
@@ -62,7 +63,7 @@ class ProposalsController extends Controller
                 'proposalLimitReached' => $access->limitReached($state, $ownIds),
             ],
             'options' => $listing->options(),
-            'lastVote' => $lastVoting->find(),
+            'lastVote' => $lastVoting->find(Game::Evo),
         ]);
     }
 

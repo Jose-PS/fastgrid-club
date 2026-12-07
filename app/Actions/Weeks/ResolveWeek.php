@@ -30,6 +30,7 @@ class ResolveWeek
         $ids = Week::query()
             ->where('status', WeekStatus::Voting)
             ->where('voting_closes_at', '<', $now)
+            ->whereHas('server', fn ($query) => $query->withWeeklyVoting())
             ->when($serverId !== null, fn ($query) => $query->where('server_id', $serverId))
             ->orderBy('starts_at')
             ->orderBy('id')
@@ -116,6 +117,7 @@ class ResolveWeek
         $track = Track::query()->findOrFail($winner->track_id);
 
         $this->applyWeekConfig->handle($week, $server, $track, $winner->cars()->pluck('cars.id')->all(), [
+            'category' => $winner->category,
             'config_source' => ConfigSource::Proposal,
             'proposal_id' => $winner->id,
             'resolved_at' => $now,
@@ -130,6 +132,7 @@ class ResolveWeek
         if ($default === null || $default->track_id === null) {
             $week->update([
                 'track_id' => null,
+                'category' => null,
                 'max_players' => null,
                 'config_source' => ConfigSource::Fallback,
                 'proposal_id' => null,
@@ -143,6 +146,7 @@ class ResolveWeek
         $track = Track::query()->findOrFail($default->track_id);
 
         $this->applyWeekConfig->handle($week, $server, $track, $default->cars()->pluck('cars.id')->all(), [
+            'category' => $default->category,
             'custom_title' => $default->custom_title,
             'config_source' => ConfigSource::Fallback,
             'proposal_id' => null,

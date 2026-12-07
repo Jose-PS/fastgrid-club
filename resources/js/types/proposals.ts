@@ -17,6 +17,7 @@ export type ProposalItem = {
     author: string | null;
     votes: number;
     createdAt: string;
+    category?: string;
     isMine: boolean;
     canWithdraw: boolean;
 };
@@ -29,6 +30,7 @@ export type ProposalWeek = {
     zone: 'CET' | 'CEST';
     status: string;
     isOpen: boolean;
+    category?: string | null;
 };
 
 export type ProposalViewer = {
@@ -40,6 +42,13 @@ export type ProposalViewer = {
 export type ProposalOptions = {
     tracks: ProposalTrack[];
     cars: ProposalCar[];
+};
+
+export type AccProposalTrack = ProposalTrack & { isDlc: boolean };
+
+export type AccProposalOptions = {
+    tracks: AccProposalTrack[];
+    categories: string[];
 };
 
 export type CatalogCar = {

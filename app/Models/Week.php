@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AccCarClass;
 use App\Enums\ConfigSource;
 use App\Enums\WeekStatus;
 use Database\Factories\WeekFactory;
@@ -25,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $voting_closes_at
  * @property WeekStatus $status
  * @property int|null $track_id
+ * @property AccCarClass|null $category
  * @property ConfigSource|null $config_source
  * @property int|null $proposal_id
  * @property string|null $custom_title
@@ -35,7 +37,7 @@ use Illuminate\Support\Carbon;
  * @property-read Track|null $track
  * @property-read Proposal|null $proposal
  */
-#[Fillable(['server_id', 'max_players', 'starts_at', 'ends_at', 'voting_closes_at', 'status', 'track_id', 'config_source', 'proposal_id', 'custom_title', 'resolved_at'])]
+#[Fillable(['server_id', 'max_players', 'starts_at', 'ends_at', 'voting_closes_at', 'status', 'track_id', 'category', 'config_source', 'proposal_id', 'custom_title', 'resolved_at'])]
 class Week extends Model
 {
     /** @use HasFactory<WeekFactory> */
@@ -52,6 +54,7 @@ class Week extends Model
             'ends_at' => 'datetime',
             'voting_closes_at' => 'datetime',
             'status' => WeekStatus::class,
+            'category' => AccCarClass::class,
             'config_source' => ConfigSource::class,
             'resolved_at' => 'datetime',
         ];

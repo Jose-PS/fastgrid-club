@@ -10,20 +10,29 @@ import {
     sectionClass,
     warningClass,
 } from '@/components/account-styles';
+import { AccConfigFields } from '@/components/admin/acc-config-fields';
+import { ServerTabs } from '@/components/admin/server-tabs';
+import type { ServerTabsData } from '@/components/admin/server-tabs';
 import { CarCombobox } from '@/components/proposals/car-combobox';
 import { TrackCombobox } from '@/components/proposals/track-combobox';
 import { Tabs } from '@/components/ui/tabs';
 import { useT } from '@/hooks/use-t';
 import { formatDate } from '@/lib/datetime';
+import {
+    type AccConfigForm,
+    MAX_TITLE_LENGTH,
+    firstMissingAccField,
+} from '@/lib/acc-config-form';
 import { hasValidCarCount } from '@/lib/proposal-form';
 import { showToast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { update, winner } from '@/routes/admin/weeks';
-import type { ProposalOptions } from '@/types/proposals';
+import weeks, { update, winner } from '@/routes/admin/weeks';
+import type { AccProposalOptions, ProposalOptions } from '@/types/proposals';
 
 type Candidate = {
     id: number;
     track: string;
+    category: string | null;
     cars: string[];
     votes: number;
 };
@@ -37,12 +46,24 @@ type AdminWeek = {
     custom_title: string | null;
     track_id: number | null;
     track: string | null;
+    category: string | null;
     car_ids: number[];
     cars: string[];
     is_current: boolean;
     editable: boolean;
     proposals: Candidate[] | null;
 };
+
+function candidateDetail(
+    candidate: Candidate,
+    t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+    if (candidate.category !== null) {
+        return t(`admin.accOverride.group.${candidate.category}`);
+    }
+
+    return candidate.cars.join(', ');
+}
 
 type LiveServer = { players: number | null; paused: boolean };
 
@@ -281,6 +302,112 @@ function ForceWeekForm({
     );
 }
 
+function AccForceWeekForm({
+    week,
+    accOptions,
+    live,
+    onDone,
+}: {
+    week: AdminWeek;
+    accOptions: AccProposalOptions;
+    live: LiveServer | null;
+    onDone: () => void;
+}) {
+    const t = useT();
+    const form = useForm<AccConfigForm>({
+        track_id: week.track_id ?? '',
+        category: week.category ?? '',
+        custom_title: week.custom_title ?? '',
+    });
+    const errors: Record<string, string | undefined> = form.errors;
+
+    const submit = (event: FormEvent<HTMLFormElement>): void => {
+        event.preventDefault();
+
+        const missing = firstMissingAccField(form.data);
+
+        if (missing !== null) {
+            form.setError(
+                missing,
+                missing === 'track_id'
+                    ? t('props.errTrack')
+                    : t('props.errCategory'),
+            );
+
+            return;
+        }
+
+        if (form.data.custom_title.length > MAX_TITLE_LENGTH) {
+            form.setError('custom_title', t('admin.defaultConfig.errTitle'));
+
+            return;
+        }
+
+        const message = week.is_current
+            ? activeConfirm(t, live)
+            : t('admin.weeks.confirmForce');
+
+        if (!window.confirm(message)) {
+            return;
+        }
+
+        form.clearErrors();
+        form.put(weeks.acc.update(week.id).url, {
+            preserveScroll: true,
+            onSuccess: () => {
+                showToast({
+                    type: 'success',
+                    message: t('admin.weeks.forced'),
+                });
+                onDone();
+            },
+        });
+    };
+
+    return (
+        <form
+            onSubmit={submit}
+            noValidate
+            aria-label={t('admin.weeks.force')}
+            className="grid gap-4"
+        >
+            {week.is_current ? <ActiveWarning live={live} /> : null}
+            <AccConfigFields
+                idPrefix={`week-${week.id}`}
+                tracks={accOptions.tracks}
+                categories={accOptions.categories}
+                data={form.data}
+                errors={errors}
+                onChange={(patch) => {
+                    form.clearErrors();
+                    form.setData({ ...form.data, ...patch });
+                }}
+            />
+            {errors.week ? (
+                <p role="alert" className={fieldErrorClass}>
+                    {errors.week}
+                </p>
+            ) : null}
+            <div className="flex flex-wrap gap-3">
+                <button
+                    type="submit"
+                    disabled={form.processing}
+                    className={cn(primaryButtonClass, 'min-h-12')}
+                >
+                    {t('admin.weeks.save')}
+                </button>
+                <button
+                    type="button"
+                    onClick={onDone}
+                    className={cn(secondaryButtonClass, 'min-h-12')}
+                >
+                    {t('admin.weeks.cancel')}
+                </button>
+            </div>
+        </form>
+    );
+}
+
 function WinnerForm({
     week,
     candidates,
@@ -354,7 +481,7 @@ function WinnerForm({
                         </option>
                         {candidates.map((candidate) => (
                             <option key={candidate.id} value={candidate.id}>
-                                {`${candidate.track} · ${candidate.cars.join(', ')} · ${t('admin.proposals.votes', { n: candidate.votes })}`}
+                                {`${candidate.track} · ${candidateDetail(candidate, t)} · ${t('admin.proposals.votes', { n: candidate.votes })}`}
                             </option>
                         ))}
                     </select>
@@ -379,11 +506,13 @@ function WinnerForm({
 function WeekItem({
     week,
     options,
+    accOptions,
     live,
     locale,
 }: {
     week: AdminWeek;
     options: ProposalOptions;
+    accOptions: AccProposalOptions | null;
     live: LiveServer | null;
     locale: string;
 }) {
@@ -414,6 +543,14 @@ function WeekItem({
                         {week.track ?? t('admin.panel.noConfig')}
                     </dd>
                 </div>
+                {week.category === null ? null : (
+                    <div>
+                        <dt className="text-muted">
+                            {t('admin.accOverride.carGroup')}
+                        </dt>
+                        <dd>{t(`admin.accOverride.group.${week.category}`)}</dd>
+                    </div>
+                )}
                 {week.cars.length === 0 ? null : (
                     <div>
                         <dt className="text-muted">{t('admin.panel.cars')}</dt>
@@ -439,12 +576,21 @@ function WeekItem({
             </dl>
             {week.editable ? (
                 editing ? (
-                    <ForceWeekForm
-                        week={week}
-                        options={options}
-                        live={live}
-                        onDone={() => setEditing(false)}
-                    />
+                    accOptions === null ? (
+                        <ForceWeekForm
+                            week={week}
+                            options={options}
+                            live={live}
+                            onDone={() => setEditing(false)}
+                        />
+                    ) : (
+                        <AccForceWeekForm
+                            week={week}
+                            accOptions={accOptions}
+                            live={live}
+                            onDone={() => setEditing(false)}
+                        />
+                    )
                 ) : (
                     <div>
                         <button
@@ -469,12 +615,16 @@ function WeekItem({
 }
 
 export default function AdminWeeks({
+    serverTabs,
     weeks,
     options,
+    accOptions,
     live,
 }: {
+    serverTabs: ServerTabsData;
     weeks: AdminWeek[];
     options: ProposalOptions;
+    accOptions: AccProposalOptions | null;
     live: LiveServer | null;
 }) {
     const t = useT();
@@ -493,6 +643,7 @@ export default function AdminWeeks({
                         key={week.id}
                         week={week}
                         options={options}
+                        accOptions={accOptions}
                         live={live}
                         locale={locale}
                     />
@@ -501,7 +652,7 @@ export default function AdminWeeks({
         );
 
     return (
-        <>
+        <ServerTabs servers={serverTabs}>
             <Head title={t('admin.weeks.title')} />
             <div className="grid gap-7">
                 <div>
@@ -542,6 +693,6 @@ export default function AdminWeeks({
                     />
                 )}
             </div>
-        </>
+        </ServerTabs>
     );
 }

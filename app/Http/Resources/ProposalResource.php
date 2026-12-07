@@ -15,7 +15,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ProposalResource extends JsonResource
 {
     /**
-     * @return array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, author: string|null, votes: int, createdAt: string|null}
+     * @return array{id: int, rank: int, track: array{display: string, maxPitSlot: int}, cars: array<int, array{id: int, displayName: string}>, author: string|null, votes: int, createdAt: string|null, category?: string}
      */
     public function toArray(Request $request): array
     {
@@ -33,6 +33,7 @@ class ProposalResource extends JsonResource
             'author' => $this->user?->name,
             'votes' => (int) $this->votes_count,
             'createdAt' => $this->created_at?->toIso8601String(),
+            ...($this->category === null ? [] : ['category' => $this->category->value]),
         ];
     }
 }

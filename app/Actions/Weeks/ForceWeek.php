@@ -7,6 +7,7 @@ namespace App\Actions\Weeks;
 use App\Actions\Alerts\CloseAlert;
 use App\Actions\Audit\RecordAudit;
 use App\Actions\Proposals\ProposalListing;
+use App\Enums\AccCarClass;
 use App\Enums\AlertType;
 use App\Enums\ConfigSource;
 use App\Enums\WeekStatus;
@@ -30,11 +31,11 @@ class ForceWeek
     /**
      * @param  array<int, int>  $carIds
      */
-    public function handle(User $admin, Week $week, int $trackId, array $carIds, ?string $customTitle, ?CarbonImmutable $now = null): Week
+    public function handle(User $admin, Week $week, int $trackId, array $carIds, ?string $customTitle, ?CarbonImmutable $now = null, ?AccCarClass $category = null): Week
     {
         $now ??= CarbonImmutable::now();
 
-        $week = DB::transaction(function () use ($admin, $week, $trackId, $carIds, $customTitle, $now): Week {
+        $week = DB::transaction(function () use ($admin, $week, $trackId, $carIds, $customTitle, $now, $category): Week {
             $locked = Week::query()->whereKey($week->id)->lockForUpdate()->firstOrFail();
 
             if ($this->isOver($locked, $now)) {
@@ -49,6 +50,7 @@ class ForceWeek
                 Track::query()->findOrFail($trackId),
                 $carIds,
                 [
+                    'category' => $category,
                     'custom_title' => $customTitle,
                     'config_source' => ConfigSource::Admin,
                     'proposal_id' => null,
@@ -73,7 +75,7 @@ class ForceWeek
     }
 
     /**
-     * @return array{track_id: int|null, car_ids: array<int, int>, custom_title: string|null, config_source: string|null, proposal_id: int|null}
+     * @return array{track_id: int|null, car_ids: array<int, int>, custom_title: string|null, config_source: string|null, proposal_id: int|null, category?: string}
      */
     public function snapshot(Week $week): array
     {
@@ -83,6 +85,7 @@ class ForceWeek
             'custom_title' => $week->custom_title,
             'config_source' => $week->config_source?->value,
             'proposal_id' => $week->proposal_id,
+            ...($week->category === null ? [] : ['category' => $week->category->value]),
         ];
     }
 }

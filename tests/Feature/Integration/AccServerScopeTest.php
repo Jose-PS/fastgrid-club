@@ -65,7 +65,7 @@ test('the evo proposal lists never offer acc circuits', function () {
         ->and(Track::query()->proposable()->pluck('id')->all())->toBe([$evo->id]);
 });
 
-test('evo-only commands skip the acc server while poll reaches it', function () {
+test('reconcile skips the acc server while weeks and poll reach it', function () {
     accFake();
     activeAccServer();
     $evo = Server::factory()->create(['is_active' => true]);
@@ -74,7 +74,7 @@ test('evo-only commands skip the acc server while poll reaches it', function () 
     $this->artisan('weeks:ensure')->assertSuccessful();
 
     Http::assertNothingSent();
-    expect(Week::query()->where('server_id', accServer()->id)->exists())->toBeFalse()
+    expect(Week::query()->where('server_id', accServer()->id)->exists())->toBeTrue()
         ->and(Week::query()->where('server_id', $evo->id)->exists())->toBeTrue();
 
     $this->artisan('servers:poll')->expectsOutput('Servers polled: 2.')->assertSuccessful();

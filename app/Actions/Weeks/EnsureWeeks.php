@@ -19,7 +19,7 @@ class EnsureWeeks
         $now ??= CarbonImmutable::now();
         $created = 0;
 
-        Server::query()->where('is_active', true)->withWeeklyPlan()->each(function (Server $server) use ($now, &$created): void {
+        Server::query()->where('is_active', true)->withWeeklyVoting()->each(function (Server $server) use ($now, &$created): void {
             $this->resolveWeek->due($now, $server->id);
             $this->advance($server, $now);
 

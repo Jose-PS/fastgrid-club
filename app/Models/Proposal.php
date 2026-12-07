@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\AccCarClass;
 use Database\Factories\ProposalFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
  * @property int $week_id
  * @property int|null $user_id
  * @property int $track_id
+ * @property AccCarClass|null $category
  * @property string $signature
  * @property Carbon|null $hidden_at
  * @property int|null $hidden_by
@@ -30,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $user
  * @property-read Track $track
  */
-#[Fillable(['week_id', 'user_id', 'track_id', 'signature', 'hidden_at', 'hidden_by', 'hidden_reason'])]
+#[Fillable(['week_id', 'user_id', 'track_id', 'category', 'signature', 'hidden_at', 'hidden_by', 'hidden_reason'])]
 class Proposal extends Model
 {
     /** @use HasFactory<ProposalFactory> */
@@ -42,6 +44,7 @@ class Proposal extends Model
     protected function casts(): array
     {
         return [
+            'category' => AccCarClass::class,
             'hidden_at' => 'datetime',
         ];
     }
@@ -55,6 +58,11 @@ class Proposal extends Model
         sort($carIds);
 
         return sha1($trackId.':'.implode(',', $carIds));
+    }
+
+    public static function accSignatureFor(int $trackId, AccCarClass $category): string
+    {
+        return sha1($trackId.':'.$category->value);
     }
 
     public function isHidden(): bool

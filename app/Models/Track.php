@@ -89,4 +89,13 @@ class Track extends Model
             ->where('proposable', true)
             ->whereNotNull('paired_track_id');
     }
+
+    /**
+     * @param  Builder<Track>  $query
+     */
+    #[Scope]
+    protected function accProposable(Builder $query): void
+    {
+        $query->where('game', Game::Acc)->where('active', true);
+    }
 }

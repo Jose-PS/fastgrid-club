@@ -65,6 +65,7 @@ class PrepareSocialPosts
     private function weekAnnouncements(CarbonImmutable $now): array
     {
         $weeks = Week::query()
+            ->whereHas('server', fn ($query) => $query->ofGame(Game::Evo))
             ->where('status', '!=', WeekStatus::Voting)
             ->whereNotNull('resolved_at')
             ->where('resolved_at', '>=', $now->subHours(self::RECENT_HOURS))
@@ -195,6 +196,7 @@ class PrepareSocialPosts
     private function weeklyBestLaps(CarbonImmutable $now): array
     {
         $weeks = Week::query()
+            ->whereHas('server', fn ($query) => $query->ofGame(Game::Evo))
             ->where('status', WeekStatus::Finished)
             ->where('ends_at', '>=', $now->subHours(self::RECENT_HOURS))
             ->whereNotNull('track_id')

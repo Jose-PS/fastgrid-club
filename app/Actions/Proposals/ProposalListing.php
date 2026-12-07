@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Actions\Proposals;
 
+use App\Enums\AccCarClass;
 use App\Http\Resources\CatalogCarResource;
 use App\Http\Resources\CatalogTrackResource;
 use App\Http\Resources\ProposalResource;
@@ -58,6 +59,29 @@ class ProposalListing
                 ])
                 ->values()
                 ->all(),
+        ]);
+    }
+
+    /**
+     * @return array{tracks: array<int, array{id: int, display: string, maxPitSlot: int, isDlc: bool}>, categories: array<int, string>}
+     */
+    public function accOptions(): array
+    {
+        return Cache::remember('proposals.acc_options', (int) config('mvp.proposals_cache_seconds'), fn (): array => [
+            'tracks' => Track::query()
+                ->accProposable()
+                ->orderBy('display')
+                ->orderBy('id')
+                ->get(['id', 'display', 'max_pit_slot', 'is_dlc'])
+                ->map(fn (Track $track): array => [
+                    'id' => $track->id,
+                    'display' => $track->display,
+                    'maxPitSlot' => $track->max_pit_slot,
+                    'isDlc' => $track->is_dlc,
+                ])
+                ->values()
+                ->all(),
+            'categories' => array_map(fn (AccCarClass $category): string => $category->value, AccCarClass::cases()),
         ]);
     }
 
@@ -137,6 +161,7 @@ class ProposalListing
     {
         Cache::forget('proposals.options');
         Cache::forget('proposals.catalog');
+        Cache::forget('proposals.acc_options');
     }
 
     public function forget(int $weekId): void

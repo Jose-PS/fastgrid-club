@@ -27,7 +27,7 @@ class ProposalCreateController extends Controller
         WeekPayload $weekPayload,
     ): Response {
         $now = CarbonImmutable::now();
-        $week = $targetWeek->find($now);
+        $week = $targetWeek->forPrimary($now);
 
         /** @var User|null $user */
         $user = $request->user();

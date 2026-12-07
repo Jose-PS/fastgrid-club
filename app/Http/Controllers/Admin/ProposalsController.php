@@ -14,6 +14,7 @@ use App\Models\Proposal;
 use App\Models\Server;
 use App\Models\User;
 use App\Models\Week;
+use App\Support\AdminServerTabs;
 use App\Support\Translations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,13 +23,16 @@ use Inertia\Response;
 
 class ProposalsController extends Controller
 {
-    public function index(Translations $translations): Response
+    public function index(Request $request, Translations $translations, AdminServerTabs $tabs): Response
     {
-        $server = Server::query()->primary()->first();
+        $acc = $tabs->requestedAcc($request);
+        $server = $acc ?? Server::query()->primary()->first();
         $week = $server === null ? null : $server->weeks()->where('status', WeekStatus::Voting)->orderBy('starts_at')->first();
 
         return Inertia::render('admin/proposals', [
             'pageTranslations' => $translations->forGroups(['admin']),
+            'serverTabs' => $tabs->props($acc),
+            'server' => $server === null ? null : ['slug' => $server->slug, 'game' => $server->game->value],
             'week' => $week === null ? null : [
                 'id' => $week->id,
                 'starts_at' => $week->starts_at->toIso8601String(),
@@ -73,6 +77,7 @@ class ProposalsController extends Controller
             ->map(fn (Proposal $proposal): array => [
                 'id' => $proposal->id,
                 'track' => $proposal->track->display,
+                'category' => $proposal->category?->value,
                 'cars' => $proposal->cars->sortBy('display_name')->map(fn (Car $car): string => $car->display_name)->values()->all(),
                 'author' => $proposal->user === null ? null : ['id' => $proposal->user->id, 'name' => $proposal->user->name],
                 'votes' => (int) $proposal->votes_count,

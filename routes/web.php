@@ -152,6 +152,7 @@ Route::middleware(['admin', 'auth', 'noindex', 'no-store'])
         Route::put('/donations', [DonationsController::class, 'update'])->middleware('throttle:admin')->name('donations.update');
         Route::get('/default-config', [DefaultConfigController::class, 'show'])->name('default-config.show');
         Route::put('/default-config', [DefaultConfigController::class, 'update'])->middleware('throttle:admin')->name('default-config.update');
+        Route::put('/default-config/{server}/acc', [DefaultConfigController::class, 'updateAcc'])->middleware('throttle:admin')->name('default-config.acc.update');
         Route::delete('/default-config', [DefaultConfigController::class, 'destroy'])->middleware('throttle:admin')->name('default-config.destroy');
         Route::get('/proposals', [AdminProposalsController::class, 'index'])->name('proposals.index');
         Route::post('/proposals/{proposal}/hide', [AdminProposalsController::class, 'hide'])->middleware('throttle:admin')->name('proposals.hide');
@@ -163,6 +164,7 @@ Route::middleware(['admin', 'auth', 'noindex', 'no-store'])
         Route::post('/alerts/{alert}/close', [AlertsController::class, 'close'])->middleware('throttle:admin')->name('alerts.close');
         Route::get('/weeks', [AdminWeeksController::class, 'index'])->name('weeks.index');
         Route::put('/weeks/{week}', [AdminWeeksController::class, 'update'])->middleware('throttle:admin')->name('weeks.update');
+        Route::put('/weeks/{week}/acc', [AdminWeeksController::class, 'updateAcc'])->middleware('throttle:admin')->name('weeks.acc.update');
         Route::post('/weeks/{week}/winner', [AdminWeeksController::class, 'winner'])->middleware('throttle:admin')->name('weeks.winner');
         Route::get('/servers', [ServersController::class, 'index'])->name('servers.index');
         Route::put('/servers/{server}/planning', [ServersController::class, 'planning'])->middleware('throttle:admin')->name('servers.planning');

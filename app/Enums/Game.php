@@ -11,6 +11,13 @@ enum Game: string
     case Evo = 'evo';
     case Acc = 'acc';
 
+    public function hasWeeklyVoting(): bool
+    {
+        return match ($this) {
+            self::Evo, self::Acc => true,
+        };
+    }
+
     public function hasWeeklyPlan(): bool
     {
         return $this === self::Evo;

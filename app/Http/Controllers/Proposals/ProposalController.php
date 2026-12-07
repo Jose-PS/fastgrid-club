@@ -9,10 +9,12 @@ use App\Actions\Proposals\WithdrawProposal;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreProposalRequest;
 use App\Models\Proposal;
+use App\Models\Server;
 use App\Models\User;
 use App\Support\PublicRoutes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class ProposalController extends Controller
@@ -22,7 +24,13 @@ class ProposalController extends Controller
         /** @var User $user */
         $user = $request->user();
 
-        $createProposal->handle($user, (int) $request->validated('track_id'), $request->carIds());
+        $server = Server::query()->primary()->first();
+
+        if ($server === null) {
+            throw ValidationException::withMessages(['proposal' => __('props.closed')]);
+        }
+
+        $createProposal->handle($user, $server, (int) $request->validated('track_id'), $request->carIds());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('props.added')]);
 
