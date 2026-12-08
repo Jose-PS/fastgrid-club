@@ -65,12 +65,12 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
     return (
         <article
             aria-labelledby={`${game}-title`}
-            className="grid content-start gap-5 rounded-lg border border-border bg-surface p-4.5 md:p-6"
+            className="grid min-w-0 grid-cols-1 content-start gap-5 rounded-lg border border-border bg-surface p-4.5 md:p-6"
         >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2
                     id={`${game}-title`}
-                    className="font-display text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance"
+                    className="min-w-0 font-display text-[26px] leading-tight font-bold tracking-[-0.02em] text-balance break-words"
                 >
                     {t(`game.${game}`)}
                 </h2>
@@ -97,7 +97,7 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                 ) : null}
             </div>
 
-            <div className="grid gap-3 rounded-md border border-border bg-bg p-3.5">
+            <div className="grid min-w-0 gap-3 rounded-md border border-border bg-bg p-3.5">
                 <div className="flex items-center gap-4">
                     <div className="w-28 shrink-0">
                         {summary.trackSvg !== null ? (
@@ -138,7 +138,7 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                                         <CarLabel
                                             key={car}
                                             name={car}
-                                            className="rounded-sm border border-border-strong px-2 py-0.5"
+                                            className="max-w-full rounded-sm border border-border-strong px-2 py-0.5 break-words"
                                         />
                                     ))
                             )}
@@ -170,7 +170,7 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                 </span>
             </p>
 
-            <div className="grid gap-2">
+            <div className="grid min-w-0 grid-cols-1 gap-2">
                 <h3 className="text-xs font-semibold tracking-[0.07em] text-muted uppercase">
                     {configuration?.category
                         ? t('game.topLapsCategory', {
@@ -181,26 +181,26 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
                         : t('game.topLaps')}
                 </h3>
                 {topLaps.length > 0 ? (
-                    <ol className="m-0 grid list-none gap-1.5 p-0">
+                    <ol className="m-0 grid min-w-0 list-none grid-cols-1 gap-1.5 p-0">
                         {topLaps.map((lap) => (
                             <li
                                 key={lap.position}
-                                className="flex items-baseline gap-3 text-sm"
+                                className="flex min-w-0 items-baseline gap-3 text-sm"
                             >
-                                <span className="w-4 mono text-muted">
+                                <span className="w-4 shrink-0 mono text-muted">
                                     {lap.position}
                                 </span>
-                                <span className="min-w-0 flex-1 truncate">
+                                <span className="flex min-w-0 flex-1 items-baseline gap-2">
                                     <DriverName
                                         name={lap.driver}
                                         hidden={lap.hidden}
                                         isYou={lap.isYou}
                                     />
-                                    <span className="ml-2 text-xs text-muted">
+                                    <span className="min-w-0 truncate text-xs text-muted">
                                         {lap.car}
                                     </span>
                                 </span>
-                                <span className="mono font-semibold">
+                                <span className="shrink-0 mono font-semibold">
                                     {formatLapTime(lap.lapMs)}
                                 </span>
                             </li>

@@ -14,8 +14,15 @@ export function DriverName({
     const t = useT();
 
     return (
-        <span className="inline-flex items-center gap-2">
-            <span className={cn(hidden && 'text-muted italic')}>{name}</span>
+        <span className="inline-flex max-w-full min-w-0 items-center gap-2">
+            <span
+                className={cn(
+                    'min-w-0 truncate',
+                    hidden && 'text-muted italic',
+                )}
+            >
+                {name}
+            </span>
             {isYou ? <Badge>{t('lb.you')}</Badge> : null}
         </span>
     );

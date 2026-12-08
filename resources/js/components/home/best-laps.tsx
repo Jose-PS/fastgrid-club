@@ -196,7 +196,7 @@ export function BestLaps({
                 >
                     <Table
                         containerClassName="overflow-visible"
-                        className="min-w-[36rem]"
+                        className="sm:min-w-[36rem]"
                     >
                         <TableHeader>
                             <TableRow className="hover:bg-transparent">
@@ -207,11 +207,21 @@ export function BestLaps({
                                     {t('lb.driver')}
                                 </TableHead>
                                 {showTrack ? (
-                                    <TableHead className={headClass}>
+                                    <TableHead
+                                        className={cn(
+                                            headClass,
+                                            'hidden sm:table-cell',
+                                        )}
+                                    >
                                         {t('lb.circuit')}
                                     </TableHead>
                                 ) : null}
-                                <TableHead className={headClass}>
+                                <TableHead
+                                    className={cn(
+                                        headClass,
+                                        'hidden sm:table-cell',
+                                    )}
+                                >
                                     {t('lb.carCol')}
                                 </TableHead>
                                 <TableHead
@@ -221,13 +231,19 @@ export function BestLaps({
                                 </TableHead>
                                 {showGap ? (
                                     <TableHead
-                                        className={cn(headClass, 'text-right')}
+                                        className={cn(
+                                            headClass,
+                                            'hidden text-right sm:table-cell',
+                                        )}
                                     >
                                         {t('lb.gap')}
                                     </TableHead>
                                 ) : null}
                                 <TableHead
-                                    className={cn(headClass, 'text-right')}
+                                    className={cn(
+                                        headClass,
+                                        'hidden text-right sm:table-cell',
+                                    )}
                                 >
                                     {t('lb.date')}
                                 </TableHead>
@@ -247,20 +263,52 @@ export function BestLaps({
                                     >
                                         {row.position}
                                     </TableCell>
-                                    <TableCell className={cellClass}>
+                                    <TableCell
+                                        className={cn(
+                                            cellClass,
+                                            'w-full max-w-0 sm:w-auto sm:max-w-none',
+                                        )}
+                                    >
                                         <DriverName
                                             name={row.driver}
                                             hidden={row.hidden}
                                             isYou={row.isYou}
                                         />
+                                        <span className="block truncate text-xs text-muted sm:hidden">
+                                            {[
+                                                showTrack ? row.track : null,
+                                                row.car,
+                                                showGap && row.gapMs
+                                                    ? formatGap(row.gapMs)
+                                                    : null,
+                                                formatDate(
+                                                    new Date(row.achievedAt),
+                                                    locale,
+                                                    {
+                                                        day: 'numeric',
+                                                        month: 'short',
+                                                    },
+                                                ),
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </span>
                                     </TableCell>
                                     {showTrack ? (
-                                        <TableCell className={cellClass}>
+                                        <TableCell
+                                            className={cn(
+                                                cellClass,
+                                                'hidden sm:table-cell',
+                                            )}
+                                        >
                                             {row.track}
                                         </TableCell>
                                     ) : null}
                                     <TableCell
-                                        className={cn(cellClass, 'text-muted')}
+                                        className={cn(
+                                            cellClass,
+                                            'hidden text-muted sm:table-cell',
+                                        )}
                                     >
                                         {row.car}
                                     </TableCell>
@@ -276,7 +324,7 @@ export function BestLaps({
                                         <TableCell
                                             className={cn(
                                                 cellClass,
-                                                'text-right mono text-muted',
+                                                'hidden text-right mono text-muted sm:table-cell',
                                             )}
                                         >
                                             {row.gapMs === null ||
@@ -288,7 +336,7 @@ export function BestLaps({
                                     <TableCell
                                         className={cn(
                                             cellClass,
-                                            'text-right text-muted',
+                                            'hidden text-right text-muted sm:table-cell',
                                         )}
                                     >
                                         {formatDate(

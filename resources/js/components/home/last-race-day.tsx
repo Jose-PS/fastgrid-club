@@ -152,7 +152,7 @@ export function LastRaceDay({
             >
                 <Table
                     containerClassName="overflow-visible"
-                    className="min-w-[36rem]"
+                    className="sm:min-w-[36rem]"
                 >
                     <TableHeader>
                         <TableRow className="hover:bg-transparent">
@@ -162,18 +162,31 @@ export function LastRaceDay({
                             <TableHead className={headClass}>
                                 {t('res.driver')}
                             </TableHead>
-                            <TableHead className={cn(headClass, 'text-right')}>
+                            <TableHead
+                                className={cn(
+                                    headClass,
+                                    'hidden text-right sm:table-cell',
+                                )}
+                            >
                                 {t('res.laps')}
                             </TableHead>
                             <TableHead className={cn(headClass, 'text-right')}>
                                 {t('res.total')}
                             </TableHead>
-                            <TableHead className={cn(headClass, 'text-right')}>
+                            <TableHead
+                                className={cn(
+                                    headClass,
+                                    'hidden text-right sm:table-cell',
+                                )}
+                            >
                                 {t('res.fl')}
                             </TableHead>
                             {hasGrid ? (
                                 <TableHead
-                                    className={cn(headClass, 'text-right')}
+                                    className={cn(
+                                        headClass,
+                                        'hidden text-right sm:table-cell',
+                                    )}
                                 >
                                     {t('res.gain')}
                                 </TableHead>
@@ -194,15 +207,37 @@ export function LastRaceDay({
                                 >
                                     {row.position}
                                 </TableCell>
-                                <TableCell className={cellClass}>
+                                <TableCell
+                                    className={cn(
+                                        cellClass,
+                                        'w-full max-w-0 sm:w-auto sm:max-w-none',
+                                    )}
+                                >
                                     <DriverName
                                         name={row.driver}
                                         hidden={row.hidden}
                                         isYou={row.isYou}
                                     />
+                                    <span className="block truncate text-xs text-muted sm:hidden">
+                                        {t('res.laps')}: {row.lapsCompleted}
+                                        {row.bestLapMs !== null
+                                            ? ` · ${t('res.fl')}: ${formatLapTime(row.bestLapMs)}`
+                                            : null}
+                                        {hasGrid ? (
+                                            <span className="ml-2 inline-flex align-middle">
+                                                <PositionsGained
+                                                    value={row.positionsGained}
+                                                    t={t}
+                                                />
+                                            </span>
+                                        ) : null}
+                                    </span>
                                 </TableCell>
                                 <TableCell
-                                    className={cn(cellClass, 'text-right mono')}
+                                    className={cn(
+                                        cellClass,
+                                        'hidden text-right mono sm:table-cell',
+                                    )}
                                 >
                                     {row.lapsCompleted}
                                 </TableCell>
@@ -216,7 +251,10 @@ export function LastRaceDay({
                                     {totalText(row, t)}
                                 </TableCell>
                                 <TableCell
-                                    className={cn(cellClass, 'text-right')}
+                                    className={cn(
+                                        cellClass,
+                                        'hidden text-right sm:table-cell',
+                                    )}
                                 >
                                     {row.bestLapMs === null ? (
                                         <span className="mono text-muted">
@@ -244,7 +282,10 @@ export function LastRaceDay({
                                 </TableCell>
                                 {hasGrid ? (
                                     <TableCell
-                                        className={cn(cellClass, 'text-right')}
+                                        className={cn(
+                                            cellClass,
+                                            'hidden text-right sm:table-cell',
+                                        )}
                                     >
                                         <PositionsGained
                                             value={row.positionsGained}

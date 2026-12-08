@@ -32,7 +32,7 @@ export default function Welcome({
     return (
         <>
             <Head title={`FastGrid - ${t('hero.h1')}`} />
-            <div className="grid gap-14">
+            <div className="grid min-w-0 grid-cols-1 gap-14">
                 <section
                     aria-labelledby="hero-title"
                     className="relative overflow-hidden rounded-lg border border-border bg-surface px-4.5 py-5.5 md:p-10"
@@ -59,7 +59,7 @@ export default function Welcome({
 
                 <div
                     className={cn(
-                        'grid gap-6',
+                        'grid min-w-0 gap-6',
                         games.length > 1 && 'lg:grid-cols-2',
                     )}
                 >
