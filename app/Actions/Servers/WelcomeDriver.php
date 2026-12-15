@@ -22,7 +22,7 @@ class WelcomeDriver
 {
     public const MAX_AGE_MINUTES = 3;
 
-    public const INTERVAL_HOURS = 6;
+    public const REPEAT_SECONDS = 60;
 
     public function __construct(
         private readonly ServerDriverManager $drivers,
@@ -55,7 +55,7 @@ class WelcomeDriver
 
         $message = $this->message($server, $steamId, $carRuntimeName, $now)->text();
 
-        if (! Cache::add(self::lockKey($server, $steamId), true, $now->addHours(self::INTERVAL_HOURS))) {
+        if (! Cache::add(self::lockKey($server, $steamId), true, $now->addSeconds(self::REPEAT_SECONDS))) {
             return;
         }
 

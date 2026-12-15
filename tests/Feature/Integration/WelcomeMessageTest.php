@@ -162,17 +162,17 @@ test('old joins, the bot, acc servers and a missing bot get no message', functio
     expect($this->driver->chatMessages)->toBe([]);
 });
 
-test('a driver is welcomed once every six hours per server', function () {
+test('a driver is not welcomed twice within a minute but is on every later join', function () {
     welcomeNow($this->server);
-    $this->travel(359)->minutes();
-    welcomeNow($this->server);
+    $this->travel(59)->seconds();
+    welcomeNow($this->server, CarbonImmutable::now());
     expect($this->driver->chatMessages)->toHaveCount(1);
 
     welcomeNow(Server::factory()->create());
     expect($this->driver->chatMessages)->toHaveCount(2);
 
-    $this->travel(2)->minutes();
-    welcomeNow($this->server);
+    $this->travel(2)->seconds();
+    welcomeNow($this->server, CarbonImmutable::now());
     expect($this->driver->chatMessages)->toHaveCount(3);
 });
 
@@ -201,11 +201,12 @@ test('the record holder is told so, also with a variant of the same car', functi
     expect($this->driver->chatMessages)->toBe(["Welcome Ana! Camaro ZL1 @ Imola GP record: 1:42.345 (Ana). You hold the record! Vote next week's track at fastgrid.club"]);
 });
 
-test('a chat failure is only logged, without the message', function () {
+test('a chat failure is only logged, without the message, and still counts as welcomed', function () {
     Log::spy();
     $this->driver->chatFails = true;
     Driver::factory()->create(['steam_id' => WELCOMED_STEAM_ID, 'last_name' => 'Ana']);
 
+    welcomeNow($this->server);
     welcomeNow($this->server);
 
     Log::shouldHaveReceived('warning')->with('Welcome message not sent', ['server_id' => $this->server->id, 'error' => 'chat: HTTP 503'])->once();

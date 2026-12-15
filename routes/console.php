@@ -22,7 +22,7 @@ Schedule::command('model:prune')->daily();
 Schedule::job(new EnsureWeeksJob)->everyMinute();
 Schedule::job(new PollServers)->everyTenSeconds();
 Schedule::job(new ReconcileServers)->everyMinute();
-Schedule::job(new IngestServerLogsJob)->everyThirtySeconds();
+Schedule::job(new IngestServerLogsJob)->everyFiveSeconds();
 Schedule::command('social:prepare')->everyFiveMinutes()->timezone(config('mvp.timezone'))->withoutOverlapping(10);
 Schedule::command('donations:ensure-period')->monthlyOn(1, '00:00')->timezone(config('mvp.timezone'))->withoutOverlapping();
 Schedule::command('catalog:sync')->daily()->timezone(config('mvp.timezone'))->withoutOverlapping();

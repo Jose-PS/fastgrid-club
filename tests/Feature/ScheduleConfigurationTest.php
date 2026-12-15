@@ -46,6 +46,10 @@ test('frequent tasks are scheduled as queued jobs', function (string $job) {
     EnsureWeeksJob::class,
 ]);
 
+test('the log ingest runs every five seconds', function () {
+    expect(scheduledEvent(IngestServerLogsJob::class)->repeatSeconds)->toBe(5);
+});
+
 test('the scheduler heartbeat runs inside the schedule process and records the scheduler source', function () {
     $event = scheduledEvent('heartbeats:beat');
 
