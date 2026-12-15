@@ -46,7 +46,7 @@ class IngestServerLogs
 
     public const MAX_PAGES = 20;
 
-    public const SLOW_INTERVAL_SECONDS = 60;
+    public const SLOW_INTERVAL_SECONDS = 5;
 
     public const GAP_ALERT_HOURS = 24;
 

@@ -40,7 +40,7 @@ class RecordIntegrationFailure
         Cache::add($key, 0, self::COUNTER_TTL_SECONDS);
         $failures = (int) Cache::increment($key);
 
-        if ($failures < self::THRESHOLD) {
+        if ($failures < $type->failureThreshold()) {
             return;
         }
 

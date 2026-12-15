@@ -184,7 +184,7 @@ test('the mail is limited per type', function () {
 
     foreach (range(1, 5) as $_) {
         $failure->handle($server, IntegrationEventType::PollFailed, 'boom');
-        $failure->handle($server, IntegrationEventType::IngestFailed, 'boom');
+        $failure->handle($server, IntegrationEventType::SyncFailed, 'boom');
     }
 
     Mail::assertQueued(IntegrationFailingMail::class, 2);
@@ -224,13 +224,13 @@ test('a success of one type keeps the alert open while another type is still fai
 
     foreach (range(1, 5) as $_) {
         $failure->handle($server, IntegrationEventType::PollFailed, 'boom');
-        $failure->handle($server, IntegrationEventType::IngestFailed, 'boom');
+        $failure->handle($server, IntegrationEventType::SyncFailed, 'boom');
     }
 
     app(RecordIntegrationSuccess::class)->handle($server, IntegrationEventType::PollFailed);
     expect(Alert::query()->open()->count())->toBe(1);
 
-    app(RecordIntegrationSuccess::class)->handle($server, IntegrationEventType::IngestFailed);
+    app(RecordIntegrationSuccess::class)->handle($server, IntegrationEventType::SyncFailed);
     expect(Alert::query()->open()->count())->toBe(0);
 });
 
@@ -274,4 +274,26 @@ test('the poll job is scheduled every ten seconds', function () {
 
     expect($event)->not->toBeNull()
         ->and($event->repeatSeconds)->toBe(10);
+});
+
+test('ingest failures need 30 in a row to open the alert while the poll keeps its threshold of five', function () {
+    $server = fakeServer();
+    $poll = Server::factory()->create(['is_active' => true]);
+    $record = app(RecordIntegrationFailure::class);
+
+    foreach (range(1, 29) as $_) {
+        $record->handle($server, IntegrationEventType::IngestFailed, 'down');
+    }
+    expect(Alert::query()->count())->toBe(0);
+
+    $record->handle($server, IntegrationEventType::IngestFailed, 'down');
+    expect(Alert::query()->where('server_id', $server->id)->count())->toBe(1);
+
+    foreach (range(1, 4) as $_) {
+        $record->handle($poll, IntegrationEventType::PollFailed, 'down');
+    }
+    expect(Alert::query()->where('server_id', $poll->id)->count())->toBe(0);
+
+    $record->handle($poll, IntegrationEventType::PollFailed, 'down');
+    expect(Alert::query()->where('server_id', $poll->id)->count())->toBe(1);
 });

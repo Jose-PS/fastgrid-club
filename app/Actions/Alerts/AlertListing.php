@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Actions\Alerts;
 
-use App\Actions\Integration\RecordIntegrationFailure;
 use App\Enums\AlertType;
 use App\Enums\IntegrationEventType;
 use App\Models\Alert;
@@ -48,7 +47,7 @@ class AlertListing
         $failing = [];
 
         foreach (IntegrationEventType::cases() as $type) {
-            if ((int) Cache::get($type->failuresKey($server), 0) >= RecordIntegrationFailure::THRESHOLD) {
+            if ((int) Cache::get($type->failuresKey($server), 0) >= $type->failureThreshold()) {
                 $failing[] = $type->value;
             }
         }

@@ -28,7 +28,7 @@ class RecordIntegrationSuccess
     private function stillFailing(Server $server): bool
     {
         foreach (IntegrationEventType::cases() as $other) {
-            if ((int) Cache::get($other->failuresKey($server), 0) >= RecordIntegrationFailure::THRESHOLD) {
+            if ((int) Cache::get($other->failuresKey($server), 0) >= $other->failureThreshold()) {
                 return true;
             }
         }

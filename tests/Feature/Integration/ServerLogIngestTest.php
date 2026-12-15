@@ -11,6 +11,7 @@ use App\Enums\WeekStatus;
 use App\Events\SteamUnlinked;
 use App\Integration\Server\Log\LogProcessor;
 use App\Integration\Server\Log\SessionType;
+use App\Integration\Server\ServerCircuitBreaker;
 use App\Integration\Server\ServerDriver;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
@@ -386,4 +387,19 @@ test('the command ingests active servers only and accepts a server slug', functi
 
     expect(Lap::query()->where('server_id', $active->id)->count())->toBe(20)
         ->and(Lap::query()->where('server_id', $inactive->id)->count())->toBe(0);
+});
+
+test('an open circuit breaker does not slow the ingest down', function () {
+    $server = ingestingServer();
+
+    foreach (range(1, ServerCircuitBreaker::THRESHOLD) as $_) {
+        app(ServerCircuitBreaker::class)->recordFailure($server);
+    }
+    ScriptedEventDriver::$failure = new ServerDriverException('down');
+
+    app(IngestServerLogs::class)->handle($server);
+    $this->travel(5)->seconds();
+    app(IngestServerLogs::class)->handle($server);
+
+    expect(ScriptedEventDriver::$calls)->toBe(2);
 });
