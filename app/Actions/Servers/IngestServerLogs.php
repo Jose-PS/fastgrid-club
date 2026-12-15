@@ -16,6 +16,7 @@ use App\Enums\IntegrationEventType;
 use App\Enums\TrackMode;
 use App\Integration\Server\Data\LogEvent;
 use App\Integration\Server\Log\Data\DriverJoined;
+use App\Integration\Server\Log\Data\LapCorrection;
 use App\Integration\Server\Log\Data\LogMetrics;
 use App\Integration\Server\Log\Data\LogProcessingResult;
 use App\Integration\Server\Log\LogProcessor;
@@ -70,6 +71,7 @@ class IngestServerLogs
         private readonly IngestAccResults $accResults,
         private readonly ChatBot $chatBot,
         private readonly WelcomeDriver $welcome,
+        private readonly ResolveObservedCar $observedCar,
     ) {}
 
     public static function lastAttemptKey(Server $server): string
@@ -309,7 +311,9 @@ class IngestServerLogs
             }
 
             try {
-                SendWelcomeMessage::dispatch($server->id, $join->steamId, $join->carRuntimeName, $join->joinedAt);
+                $car = $this->observedCar->handle(null, $join->carModel, $join->carBrand);
+
+                SendWelcomeMessage::dispatch($server->id, $join->steamId, $car->runtime_name ?? $join->carRuntimeName, $join->joinedAt);
             } catch (Throwable $exception) {
                 report($exception);
             }
@@ -332,16 +336,19 @@ class IngestServerLogs
 
         $rows = [];
         $countable = [];
+        $observedCarIds = [];
 
         foreach ($result->laps as $lap) {
             $session = $lap->sessionKey === null ? null : ($sessions[$lap->sessionKey] ?? null);
+            $week = $this->weekAt($weeks, $lap->recordedAt);
+            $carId = $this->observedCarId($observedCarIds, $week, $lap->carModel, $lap->carBrand);
 
             $rows[] = [
                 'server_id' => $server->id,
                 'server_session_id' => $session['id'] ?? null,
                 'driver_id' => $driverIds[$lap->steamId],
-                'car_id' => $lap->carRuntimeName === null ? null : ($carIds[$lap->carRuntimeName] ?? null),
-                'track_id' => $this->circuitFor($this->weekAt($weeks, $lap->recordedAt), $session['type'] ?? null),
+                'car_id' => $carId ?? ($lap->carRuntimeName === null ? null : ($carIds[$lap->carRuntimeName] ?? null)),
+                'track_id' => $this->circuitFor($week, $session['type'] ?? null),
                 'lap_ms' => $lap->lapMs,
                 'lap_number' => $lap->lapNumber === null ? null : $lap->lapNumber + 1,
                 'is_valid' => $lap->isValid,
@@ -366,9 +373,64 @@ class IngestServerLogs
             );
         }
 
-        foreach ($closedRaces as $sessionId) {
+        $correctedRaces = $this->applyCorrections($server, $result->corrections, $weeks, $observedCarIds);
+
+        foreach (array_unique([...$closedRaces, ...$correctedRaces]) as $sessionId) {
             $this->results->rebuild(ServerSession::query()->findOrFail($sessionId));
         }
+    }
+
+    /**
+     * @param  array<string, int|null>  $known  car id by week and car name
+     */
+    private function observedCarId(array &$known, ?Week $week, ?string $model, ?string $brand): ?int
+    {
+        $key = "{$week?->id}|{$brand}|{$model}";
+
+        if (! array_key_exists($key, $known)) {
+            $known[$key] = $this->observedCar->handle($week, $model, $brand)?->id;
+        }
+
+        return $known[$key];
+    }
+
+    /**
+     * @param  list<LapCorrection>  $corrections
+     * @param  Collection<int, Week>  $weeks
+     * @param  array<string, int|null>  $observedCarIds
+     * @return list<int> finished races whose results are stale
+     */
+    private function applyCorrections(Server $server, array $corrections, Collection $weeks, array &$observedCarIds): array
+    {
+        $races = [];
+
+        foreach ($corrections as $correction) {
+            $lap = Lap::query()->where('server_id', $server->id)->where('source_hash', $correction->sourceHash)->first();
+
+            if ($lap === null) {
+                continue;
+            }
+
+            $week = $this->weekAt($weeks, $correction->recordedAt);
+            $lap->car_id = $this->observedCarId($observedCarIds, $week, $correction->carModel, $correction->carBrand) ?? $lap->car_id;
+
+            if (! $correction->isValid) {
+                $lap->is_valid = false;
+            }
+
+            if (! $lap->isDirty()) {
+                continue;
+            }
+
+            $lap->save();
+            $this->recordBestLaps->correct($lap);
+
+            if ($lap->session?->type === SessionType::Race && $lap->session->ended_at !== null) {
+                $races[] = $lap->session->id;
+            }
+        }
+
+        return $races;
     }
 
     /**
@@ -380,6 +442,10 @@ class IngestServerLogs
 
         foreach ($result->laps as $lap) {
             $instants[] = $lap->recordedAt;
+        }
+
+        foreach ($result->corrections as $correction) {
+            $instants[] = $correction->recordedAt;
         }
 
         foreach ($result->sessions as $session) {
@@ -397,7 +463,7 @@ class IngestServerLogs
             ->where('server_id', $server->id)
             ->where('starts_at', '<=', $to)
             ->where('ends_at', '>', $from)
-            ->with('track.pairedTrack')
+            ->with(['track.pairedTrack', 'cars'])
             ->get();
     }
 

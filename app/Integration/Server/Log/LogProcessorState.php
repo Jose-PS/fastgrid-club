@@ -11,11 +11,15 @@ final class LogProcessorState
     private const FORMAT = 'Y-m-d H:i:s.v';
 
     /**
-     * @param  array<string, array{steam_id: string, name: ?string, runtime_name: ?string}>  $cars
+     * @param  array<string, array{steam_id: string, name: ?string, runtime_name: ?string, observed_name?: ?string, car_model?: ?string, car_brand?: ?string}>  $cars
      * @param  array<string, int>  $lapNumbers
      * @param  array{type: string, started_at: string, hash: string}|null  $session
      * @param  array<string, string>  $teleports
      * @param  array<string, string>  $connections  SteamID by carId of every connection already counted as a join
+     * @param  array<string, string>  $greeted  SteamID by carId of every connection already welcomed
+     * @param  list<array{car_id: string, lap_ms: int, at: int, hash: string}>  $pendingLaps  log laps waiting for the observer
+     * @param  list<array{car_id: string, lap_ms: int, at: int, valid: bool, car_model: ?string, car_brand: ?string}>  $observedLaps  observer laps waiting for the log
+     * @param  array{session: ?string, track: ?string}|null  $observedSession
      */
     public function __construct(
         public array $cars = [],
@@ -26,6 +30,11 @@ final class LogProcessorState
         public bool $restartPending = false,
         public array $teleports = [],
         public array $connections = [],
+        public array $greeted = [],
+        public array $pendingLaps = [],
+        public array $observedLaps = [],
+        public ?array $observedSession = null,
+        public bool $observerConnected = false,
     ) {}
 
     /**
@@ -60,6 +69,11 @@ final class LogProcessorState
             restartPending: (bool) ($data['restart_pending'] ?? false),
             teleports: array_filter((array) ($data['teleports'] ?? []), 'is_string'),
             connections: array_filter((array) $connections, 'is_string'),
+            greeted: array_filter((array) ($data['greeted'] ?? []), 'is_string'),
+            pendingLaps: array_values((array) ($data['pending_laps'] ?? [])),
+            observedLaps: array_values((array) ($data['observed_laps'] ?? [])),
+            observedSession: $data['observed_session'] ?? null,
+            observerConnected: (bool) ($data['observer_connected'] ?? false),
         );
     }
 
@@ -77,6 +91,11 @@ final class LogProcessorState
             'restart_pending' => $this->restartPending,
             'teleports' => $this->teleports,
             'connections' => $this->connections,
+            'greeted' => $this->greeted,
+            'pending_laps' => $this->pendingLaps,
+            'observed_laps' => $this->observedLaps,
+            'observed_session' => $this->observedSession,
+            'observer_connected' => $this->observerConnected,
         ];
     }
 }

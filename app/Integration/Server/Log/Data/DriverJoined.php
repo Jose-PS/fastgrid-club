@@ -10,7 +10,9 @@ final readonly class DriverJoined
 {
     public function __construct(
         public string $steamId,
-        public string $carRuntimeName,
+        public ?string $carRuntimeName,
         public CarbonImmutable $joinedAt,
+        public ?string $carModel = null,
+        public ?string $carBrand = null,
     ) {}
 }

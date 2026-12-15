@@ -11,6 +11,7 @@ final readonly class LogProcessingResult
      * @param  list<LoggedSession>  $sessions
      * @param  list<SeenDriver>  $drivers
      * @param  list<DriverJoined>  $joins
+     * @param  list<LapCorrection>  $corrections  for laps stored by an earlier run
      */
     public function __construct(
         public array $laps,
@@ -18,6 +19,7 @@ final readonly class LogProcessingResult
         public array $drivers,
         public LogMetrics $metrics,
         public array $joins = [],
+        public array $corrections = [],
     ) {}
 
     public function withoutDriver(?string $steamId): self
@@ -34,6 +36,7 @@ final readonly class LogProcessingResult
             array_values(array_filter($this->drivers, $isOther)),
             $this->metrics,
             array_values(array_filter($this->joins, $isOther)),
+            $this->corrections,
         );
     }
 }

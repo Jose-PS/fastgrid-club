@@ -6,6 +6,7 @@ namespace App\Integration\Server\Log;
 
 use App\Integration\Server\Log\Data\AttributedLap;
 use App\Integration\Server\Log\Data\DriverJoined;
+use App\Integration\Server\Log\Data\LapCorrection;
 use App\Integration\Server\Log\Data\LoggedSession;
 use App\Integration\Server\Log\Data\LogMetrics;
 use App\Integration\Server\Log\Data\LogProcessingResult;
@@ -16,6 +17,13 @@ use App\Integration\Server\Log\Events\CarDestroyed;
 use App\Integration\Server\Log\Events\DriverNamed;
 use App\Integration\Server\Log\Events\LapCompleted;
 use App\Integration\Server\Log\Events\LapRejected;
+use App\Integration\Server\Log\Events\ObservedCarLocation;
+use App\Integration\Server\Log\Events\ObservedDriverJoined;
+use App\Integration\Server\Log\Events\ObservedDriverLeft;
+use App\Integration\Server\Log\Events\ObservedLap;
+use App\Integration\Server\Log\Events\ObservedSession;
+use App\Integration\Server\Log\Events\ObserverEvent;
+use App\Integration\Server\Log\Events\ObserverStatus;
 use App\Integration\Server\Log\Events\PlayersUpdated;
 use App\Integration\Server\Log\Events\ServerRestarted;
 use App\Integration\Server\Log\Events\SessionCreated;
@@ -26,6 +34,10 @@ use Carbon\CarbonImmutable;
 
 final class LogProcessor
 {
+    private const LAP_MATCH_WINDOW_MS = 60_000;
+
+    private const LAP_MATCH_TOLERANCE_MS = 1;
+
     private LogProcessorState $state;
 
     /** @var list<AttributedLap> */
@@ -39,6 +51,9 @@ final class LogProcessor
 
     /** @var list<DriverJoined> */
     private array $joins = [];
+
+    /** @var list<LapCorrection> */
+    private array $corrections = [];
 
     private int $lines = 0;
 
@@ -93,6 +108,7 @@ final class LogProcessor
             $this->seenDrivers(),
             new LogMetrics($this->lines, count($this->laps), $this->lapsDiscarded, $this->lapsRejected, $this->restarts, $this->playersCount),
             $this->joins,
+            $this->corrections,
         );
     }
 
@@ -102,6 +118,7 @@ final class LogProcessor
         $this->sessions = [];
         $this->drivers = [];
         $this->joins = [];
+        $this->corrections = [];
         $this->lines = 0;
         $this->lapsDiscarded = 0;
         $this->lapsRejected = 0;
@@ -111,7 +128,7 @@ final class LogProcessor
 
     private function apply(object $event): void
     {
-        if (! $event instanceof ServerRestarted) {
+        if (! $event instanceof ServerRestarted && ! $event instanceof ObserverEvent) {
             $this->state->restartPending = false;
         }
 
@@ -128,6 +145,12 @@ final class LogProcessor
             $event instanceof SessionPhase => $this->onPhase($event),
             $event instanceof PlayersUpdated => $this->onPlayers($event),
             $event instanceof ServerRestarted => $this->onRestart($event),
+            $event instanceof ObservedDriverJoined => $this->onObservedDriverJoined($event),
+            $event instanceof ObservedDriverLeft => $this->onObservedDriverLeft($event),
+            $event instanceof ObservedCarLocation => $this->onObservedCarLocation($event),
+            $event instanceof ObservedLap => $this->onObservedLap($event),
+            $event instanceof ObservedSession => $this->state->observedSession = ['session' => $event->session, 'track' => $event->track],
+            $event instanceof ObserverStatus => $this->state->observerConnected = $event->connected,
             default => null,
         };
 
@@ -141,13 +164,16 @@ final class LogProcessor
         $previous = $this->state->cars[$event->carId] ?? null;
         $sameDriver = $previous !== null && $previous['steam_id'] === $event->steamId;
 
+        $name = $sameDriver ? $previous['observed_name'] ?? $event->name : $event->name;
+
         $this->state->cars[$event->carId] = [
             'steam_id' => $event->steamId,
-            'name' => $event->name,
+            'name' => $name,
             'runtime_name' => $sameDriver ? $previous['runtime_name'] : null,
+            ...$this->observedDetails($sameDriver ? $previous : null),
         ];
 
-        $this->see($event->steamId, $event->name, $event->at);
+        $this->see($event->steamId, $name, $event->at);
     }
 
     private function onCarConnected(CarConnected $event): void
@@ -159,14 +185,143 @@ final class LogProcessor
             'steam_id' => $event->steamId,
             'name' => $sameDriver ? $previous['name'] : null,
             'runtime_name' => $event->runtimeName,
+            ...$this->observedDetails($sameDriver ? $previous : null),
         ];
 
         if (($this->state->connections[$event->carId] ?? null) !== $event->steamId) {
             $this->state->connections[$event->carId] = $event->steamId;
-            $this->joins[] = new DriverJoined($event->steamId, $event->runtimeName, $event->at);
+
+            if (! $this->state->observerConnected) {
+                $this->greet($event->carId, $event->at);
+            }
         }
 
         $this->see($event->steamId, $sameDriver ? $previous['name'] : null, $event->at);
+    }
+
+    /**
+     * @param  array{observed_name?: ?string, car_model?: ?string, car_brand?: ?string}|null  $entry
+     * @return array{observed_name: ?string, car_model: ?string, car_brand: ?string}
+     */
+    private function observedDetails(?array $entry): array
+    {
+        return [
+            'observed_name' => $entry['observed_name'] ?? null,
+            'car_model' => $entry['car_model'] ?? null,
+            'car_brand' => $entry['car_brand'] ?? null,
+        ];
+    }
+
+    private function greet(string $carId, CarbonImmutable $at): void
+    {
+        $entry = $this->state->cars[$carId] ?? null;
+
+        if ($entry === null || ($this->state->greeted[$carId] ?? null) === $entry['steam_id']) {
+            return;
+        }
+
+        $this->state->greeted[$carId] = $entry['steam_id'];
+        $this->joins[] = new DriverJoined($entry['steam_id'], $entry['runtime_name'], $at, $entry['car_model'] ?? null, $entry['car_brand'] ?? null);
+    }
+
+    private function onObservedDriverJoined(ObservedDriverJoined $event): void
+    {
+        $previous = $this->state->cars[$event->carId] ?? null;
+        $sameDriver = $previous !== null && $previous['steam_id'] === $event->steamId;
+
+        $this->state->observerConnected = true;
+        $this->state->cars[$event->carId] = [
+            'steam_id' => $event->steamId,
+            'name' => $event->name ?? ($sameDriver ? $previous['name'] : null),
+            'runtime_name' => $sameDriver ? $previous['runtime_name'] : null,
+            'observed_name' => $event->name,
+            'car_model' => $event->carModel,
+            'car_brand' => $event->carBrand,
+        ];
+
+        $this->see($event->steamId, $event->name, $event->at);
+    }
+
+    /** The car stays known until the log closes the connection: its last lap may still be on the way. */
+    private function onObservedDriverLeft(ObservedDriverLeft $event): void
+    {
+        $entry = $this->state->cars[$event->carId] ?? null;
+
+        if ($entry !== null) {
+            $this->see($entry['steam_id'], null, $event->at);
+        }
+    }
+
+    private function onObservedCarLocation(ObservedCarLocation $event): void
+    {
+        if ($event->location === 'track') {
+            $this->greet($event->carId, $event->at);
+        }
+    }
+
+    private function onObservedLap(ObservedLap $event): void
+    {
+        $entry = $this->state->cars[$event->carId] ?? null;
+        $model = $entry['car_model'] ?? null;
+        $brand = $entry['car_brand'] ?? null;
+
+        $this->forgetOldLaps($event->at);
+        $match = $this->matchingLap($this->state->pendingLaps, $event->carId, $event->lapMs);
+
+        if ($match === null) {
+            $this->state->observedLaps[] = [
+                'car_id' => $event->carId,
+                'lap_ms' => $event->lapMs,
+                'at' => $event->at->getTimestampMs(),
+                'valid' => $event->isValid,
+                'car_model' => $model,
+                'car_brand' => $brand,
+            ];
+
+            return;
+        }
+
+        $pending = $this->state->pendingLaps[$match];
+        array_splice($this->state->pendingLaps, $match, 1);
+
+        foreach ($this->laps as $index => $lap) {
+            if ($lap->sourceHash === $pending['hash']) {
+                $this->laps[$index] = $lap->observed($model, $brand, $event->isValid);
+
+                return;
+            }
+        }
+
+        $this->corrections[] = new LapCorrection($pending['hash'], $model, $brand, $event->isValid, CarbonImmutable::createFromTimestampMs($pending['at'], 'UTC'));
+    }
+
+    private function forgetOldLaps(CarbonImmutable $at): void
+    {
+        $now = $at->getTimestampMs();
+        $isRecent = static fn (array $lap): bool => abs($now - $lap['at']) <= self::LAP_MATCH_WINDOW_MS;
+
+        $this->state->pendingLaps = array_values(array_filter($this->state->pendingLaps, $isRecent));
+        $this->state->observedLaps = array_values(array_filter($this->state->observedLaps, $isRecent));
+    }
+
+    /**
+     * @param  list<array{car_id: string, lap_ms: int, ...}>  $laps
+     */
+    private function matchingLap(array $laps, string $carId, int $lapMs): ?int
+    {
+        $match = null;
+        $closest = self::LAP_MATCH_TOLERANCE_MS + 1;
+
+        foreach ($laps as $index => $lap) {
+            $difference = abs($lap['lap_ms'] - $lapMs);
+
+            if ($lap['car_id'] === $carId && $difference < $closest) {
+                $match = $index;
+                $closest = $difference;
+            }
+        }
+
+        return $match;
     }
 
     private function onCarDestroyed(CarDestroyed $event): void
@@ -177,7 +332,7 @@ final class LogProcessor
             return;
         }
 
-        unset($this->state->connections[$event->carId]);
+        unset($this->state->connections[$event->carId], $this->state->greeted[$event->carId]);
 
         $entry = $this->state->cars[$event->carId] ?? null;
 
@@ -218,7 +373,8 @@ final class LogProcessor
             return;
         }
 
-        $this->laps[] = new AttributedLap(
+        $hash = hash('sha256', $event->rawLine);
+        $lap = new AttributedLap(
             $entry['steam_id'],
             $entry['name'],
             $entry['runtime_name'],
@@ -227,8 +383,23 @@ final class LogProcessor
             ! $this->startedBeforeTeleport($event, $teleportedAt),
             $event->at,
             $this->state->session['hash'] ?? null,
-            hash('sha256', $event->rawLine),
+            $hash,
+            $entry['car_model'] ?? null,
+            $entry['car_brand'] ?? null,
         );
+
+        $this->forgetOldLaps($event->at);
+        $match = $this->matchingLap($this->state->observedLaps, $event->carId, $event->lapMs);
+
+        if ($match === null) {
+            $this->state->pendingLaps[] = ['car_id' => $event->carId, 'lap_ms' => $event->lapMs, 'at' => $event->at->getTimestampMs(), 'hash' => $hash];
+        } else {
+            $observed = $this->state->observedLaps[$match];
+            array_splice($this->state->observedLaps, $match, 1);
+            $lap = $lap->observed($observed['car_model'], $observed['car_brand'], $observed['valid']);
+        }
+
+        $this->laps[] = $lap;
 
         $this->see($entry['steam_id'], null, $event->at);
     }
@@ -295,6 +466,9 @@ final class LogProcessor
         $this->closeSession($event->at ?? $this->state->lastAt);
         $this->state->cars = [];
         $this->state->connections = [];
+        $this->state->greeted = [];
+        $this->state->observedSession = null;
+        $this->state->observerConnected = false;
         $this->state->lapNumbers = [];
         $this->state->teleports = [];
         $this->state->phase = null;

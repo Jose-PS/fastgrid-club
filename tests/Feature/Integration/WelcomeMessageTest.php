@@ -247,3 +247,13 @@ test('the public counter leaves the bot out on evo only', function () {
     config(['mvp.chat_bot.steam_id' => '']);
     expect($count($this->server))->toBe(3);
 });
+
+test('a driver without a known car gets the generic greeting', function () {
+    welcomeWeek($this->server, $this->car);
+    Car::factory()->create(['runtime_name' => null]);
+    Driver::factory()->create(['steam_id' => WELCOMED_STEAM_ID, 'last_name' => 'Ana']);
+
+    app(WelcomeDriver::class)->handle($this->server, WELCOMED_STEAM_ID, null, CarbonImmutable::now());
+
+    expect($this->driver->chatMessages)->toBe(["Welcome Ana! Vote next week's track at fastgrid.club"]);
+});

@@ -11,6 +11,13 @@ use App\Integration\Server\Log\Events\DriverNamed;
 use App\Integration\Server\Log\Events\LapCompleted;
 use App\Integration\Server\Log\Events\LapRejected;
 use App\Integration\Server\Log\Events\LogEvent;
+use App\Integration\Server\Log\Events\ObservedCarLocation;
+use App\Integration\Server\Log\Events\ObservedDriverJoined;
+use App\Integration\Server\Log\Events\ObservedDriverLeft;
+use App\Integration\Server\Log\Events\ObservedLap;
+use App\Integration\Server\Log\Events\ObservedSession;
+use App\Integration\Server\Log\Events\ObserverEvent;
+use App\Integration\Server\Log\Events\ObserverStatus;
 use App\Integration\Server\Log\Events\PlayersUpdated;
 use App\Integration\Server\Log\Events\ServerRestarted;
 use App\Integration\Server\Log\Events\SessionCreated;
@@ -33,7 +40,7 @@ final class LogLineParser
             return new ServerRestarted(null);
         }
 
-        if (! preg_match('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\] \[[^\]]*\] \[[^\]]*\] (.*)$/s', $line, $frame)) {
+        if (! preg_match('/^\[(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})\] \[([^\]]*)\] \[[^\]]*\] (.*)$/s', $line, $frame)) {
             return null;
         }
 
@@ -43,7 +50,82 @@ final class LogLineParser
             return null;
         }
 
-        return $this->parseMessage($frame[2], $at, $line);
+        if ($frame[2] === 'observer') {
+            return $this->parseObserver($frame[3], $at);
+        }
+
+        return $this->parseMessage($frame[3], $at, $line);
+    }
+
+    private function parseObserver(string $json, CarbonImmutable $at): ?ObserverEvent
+    {
+        $data = json_decode($json, true);
+
+        if (! is_array($data)) {
+            return null;
+        }
+
+        return match ($data['type'] ?? null) {
+            'session' => new ObservedSession($this->text($data, 'session'), $this->text($data, 'track'), $at),
+            'observer' => match ($data['state'] ?? null) {
+                'connected' => new ObserverStatus(true, $at),
+                'disconnected' => new ObserverStatus(false, $at),
+                default => null,
+            },
+            'driver_joined', 'driver_left', 'car_location', 'lap' => $this->parseObservedCar($data, $at),
+            default => null,
+        };
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private function parseObservedCar(array $data, CarbonImmutable $at): ?ObserverEvent
+    {
+        $carId = $this->text($data, 'car_id') ?? '';
+
+        if (! preg_match('/^'.self::CAR_ID.'$/D', $carId)) {
+            return null;
+        }
+
+        if ($data['type'] === 'driver_left') {
+            return new ObservedDriverLeft($carId, $at);
+        }
+
+        if ($data['type'] === 'car_location') {
+            $location = $this->text($data, 'location');
+
+            return $location === null ? null : new ObservedCarLocation($carId, $location, $at);
+        }
+
+        if ($data['type'] === 'driver_joined') {
+            $steamId = $this->text($data, 'steam_id') ?? '';
+
+            return preg_match('/^'.self::STEAM_ID.'$/D', $steamId)
+                ? new ObservedDriverJoined($carId, $steamId, $this->text($data, 'name'), $this->text($data, 'car_model'), $this->text($data, 'car_brand'), $at)
+                : null;
+        }
+
+        $lapMs = $data['lap_ms'] ?? null;
+        $isValid = $data['valid'] ?? null;
+
+        if (! is_int($lapMs) || ! is_bool($isValid)) {
+            return null;
+        }
+
+        $sectors = is_array($data['sectors'] ?? null) ? array_values(array_filter($data['sectors'], 'is_int')) : [];
+
+        return new ObservedLap($carId, $lapMs, $isValid, $this->text($data, 'lap_id'), $sectors, $at);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     */
+    private function text(array $data, string $key): ?string
+    {
+        $value = $data[$key] ?? null;
+
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
     }
 
     private function parseMessage(string $message, CarbonImmutable $at, string $line): ?LogEvent

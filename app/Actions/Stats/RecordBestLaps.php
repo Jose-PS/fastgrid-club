@@ -51,6 +51,30 @@ class RecordBestLaps
         return $changed;
     }
 
+    /** Replaces the best laps that came from a lap whose car or validity has just changed. */
+    public function correct(Lap $lap): void
+    {
+        $stale = BestLap::query()->where('lap_id', $lap->id)->get();
+
+        foreach ($stale as $best) {
+            $best->delete();
+
+            $this->handle(
+                Lap::query()
+                    ->where('driver_id', $best->driver_id)
+                    ->where('car_id', $best->car_id)
+                    ->whereIn('track_id', Track::query()->whereKey($best->track_id)->orWhere('paired_track_id', $best->track_id)->pluck('id'))
+                    ->get(),
+            );
+        }
+
+        if ($stale->isNotEmpty()) {
+            HomeStatsCache::forgetBestLaps();
+        }
+
+        $this->handle([$lap]);
+    }
+
     /**
      * @param  Collection<int, Lap>  $laps
      * @return array<int, int>

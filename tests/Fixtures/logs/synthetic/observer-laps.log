@@ -1,0 +1,9 @@
+[2026-12-15 19:35:10.100] [observer] [info] {"type":"observer","state":"connected"}
+[2026-12-15 19:35:10.200] [observer] [info] {"type":"session","session":"Qualifying","track":"Donington Park"}
+[2026-12-15 19:35:20.000] [observer] [info] {"type":"driver_joined","car_id":"444f7c152ec59e4d-1790b90b1891dd85","steam_id":"76561198000000001","name":"Driver 1","connection":26,"car_model":"Porsche 911 Turbo 3.6 (964)","car_brand":"Porsche"}
+[2026-12-15 19:35:20.100] [observer] [info] {"type":"car_location","car_id":"444f7c152ec59e4d-1790b90b1891dd85","location":"box","raw":1}
+[2026-12-15 19:35:40.000] [observer] [info] {"type":"car_location","car_id":"444f7c152ec59e4d-1790b90b1891dd85","location":"track","raw":4}
+[2026-12-15 19:37:39.026] [gameplay] [info] New lap carId 444f7c152ec59e4d-1790b90b1891dd85: 01:53.034
+[2026-12-15 19:37:39.060] [observer] [info] {"type":"lap","car_id":"444f7c152ec59e4d-1790b90b1891dd85","lap_ms":113034,"valid":true,"lap_id":"408371945647271936","sectors":[22317,46080,44637]}
+[2026-12-15 19:39:43.889] [gameplay] [info] New lap carId 444f7c152ec59e4d-1790b90b1891dd85: 02:04.860
+[2026-12-15 19:39:43.920] [observer] [info] {"type":"lap","car_id":"444f7c152ec59e4d-1790b90b1891dd85","lap_ms":124860,"valid":false,"lap_id":"408371945647271937","sectors":[30000,48000,46860]}

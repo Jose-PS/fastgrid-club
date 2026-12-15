@@ -21,7 +21,7 @@ class SendWelcomeMessage implements ShouldQueue
     public function __construct(
         public int $serverId,
         public string $steamId,
-        public string $carRuntimeName,
+        public ?string $carRuntimeName,
         public CarbonImmutable $joinedAt,
     ) {}
 

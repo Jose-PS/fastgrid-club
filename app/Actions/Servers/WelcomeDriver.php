@@ -15,6 +15,7 @@ use App\Support\ChatBot;
 use App\Support\PublicStatus;
 use App\Support\WelcomeMessage;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
@@ -45,7 +46,7 @@ class WelcomeDriver
             && $joinedAt->greaterThanOrEqualTo($now->subMinutes(self::MAX_AGE_MINUTES));
     }
 
-    public function handle(Server $server, string $steamId, string $carRuntimeName, CarbonImmutable $joinedAt): void
+    public function handle(Server $server, string $steamId, ?string $carRuntimeName, CarbonImmutable $joinedAt): void
     {
         $now = CarbonImmutable::now();
 
@@ -71,13 +72,15 @@ class WelcomeDriver
         }
     }
 
-    private function message(Server $server, string $steamId, string $carRuntimeName, CarbonImmutable $now): WelcomeMessage
+    private function message(Server $server, string $steamId, ?string $carRuntimeName, CarbonImmutable $now): WelcomeMessage
     {
         $driver = Driver::query()->where('steam_id', $steamId)->first();
         $week = $this->publicStatus->currentWeek($server, $now, withCars: true);
 
         // Several catalog variants share one runtime name and the log cannot tell them apart.
-        $cars = Car::query()->ofGame(Game::Evo)->where('runtime_name', $carRuntimeName)->orderBy('id')->get();
+        $cars = $carRuntimeName === null
+            ? new Collection
+            : Car::query()->ofGame(Game::Evo)->where('runtime_name', $carRuntimeName)->orderBy('id')->get();
 
         if ($week === null || ! $this->publicStatus->isConfigured($week) || $cars->isEmpty()) {
             return new WelcomeMessage($driver?->last_name);
@@ -95,7 +98,7 @@ class WelcomeDriver
 
         return new WelcomeMessage(
             driver: $driver?->last_name,
-            car: ($week->cars->firstWhere('runtime_name', $carRuntimeName) ?? $cars->first())->display_name,
+            car: ($week->cars->sortBy('id')->firstWhere('runtime_name', $carRuntimeName) ?? $cars->first())->display_name,
             track: $week->track->display,
             recordMs: $record?->lap_ms,
             holder: $record === null || $this->isHidden($record->driver) ? null : $record->driver->last_name,
