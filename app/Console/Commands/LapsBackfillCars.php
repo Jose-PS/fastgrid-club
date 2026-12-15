@@ -106,7 +106,7 @@ class LapsBackfillCars extends Command
             $this->line(sprintf(
                 'Week %d (%s): %s -> %s (car %d): %d laps to assign',
                 $weekId,
-                $entry['week']->track?->display ?? '-',
+                $entry['week']->track->display ?? '-',
                 explode(' - ', $entry['car']->display_name)[0],
                 $entry['car']->display_name,
                 $entry['car']->id,
