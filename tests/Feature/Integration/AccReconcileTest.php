@@ -128,7 +128,7 @@ test('the weekly plan turns the window into an open acc event with one session p
     $config = accPlanFor($this->week, accWindow());
 
     expect($config)->not->toBeNull()
-        ->and($config->serverName)->toBe('FastGrid | GT3 @ Monza | Race Fair, Get Faster')
+        ->and($config->serverName)->toBe('FastGrid | GT3 @ Monza | Vote next track: fastgrid.club')
         ->and($config->password)->toBe('')
         ->and($config->track)->toBe('monza')
         ->and($config->carGroup)->toBe('GT3')

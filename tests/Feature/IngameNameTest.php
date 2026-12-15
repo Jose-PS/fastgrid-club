@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Enums\AccCarClass;
 use App\Models\Car;
 use App\Models\Server;
 use App\Models\Track;
@@ -63,4 +64,12 @@ test('the custom title is trimmed and used even without a track', function () {
     $week = Week::factory()->for($server)->create(['custom_title' => '  fastgrid.club | 911 GT3 @ Donnington | Race Fair - Vote Next Race ']);
 
     expect(app(IngameName::class)->for($server, $week))->toBe('fastgrid.club | 911 GT3 @ Donnington | Race Fair - Vote Next Race');
+});
+
+test('acc servers end with the call to vote', function () {
+    $server = Server::factory()->acc()->create(['ingame_prefix' => 'FastGrid']);
+    $week = Week::factory()->for($server)->create(['track_id' => Track::factory()->acc()->create(['display' => 'Monza'])->id, 'category' => AccCarClass::Gt3]);
+
+    expect(app(IngameName::class)->for($server, $week))->toBe('FastGrid | GT3 @ Monza | Vote next track: fastgrid.club')
+        ->and(app(IngameName::class)->for($server, null))->toBe('FastGrid | Vote next track: fastgrid.club');
 });

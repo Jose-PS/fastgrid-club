@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Enums\AccCarClass;
+use App\Enums\Game;
 use App\Models\Server;
 use App\Models\Week;
 
 final class IngameName
 {
     private const TAGLINE = 'Race Fair, Get Faster';
+
+    private const ACC_TAGLINE = 'Vote next track: fastgrid.club';
 
     public function for(Server $server, ?Week $week): string
     {
@@ -20,14 +23,15 @@ final class IngameName
             return $customTitle;
         }
 
+        $tagline = $server->game === Game::Acc ? self::ACC_TAGLINE : self::TAGLINE;
         $label = $week === null ? null : $this->label($week);
         $track = $week?->track?->display;
 
         if ($label === null || $track === null || $track === '') {
-            return $server->ingame_prefix.' | '.self::TAGLINE;
+            return $server->ingame_prefix.' | '.$tagline;
         }
 
-        return $server->ingame_prefix.' | '.$label.' @ '.$track.' | '.self::TAGLINE;
+        return $server->ingame_prefix.' | '.$label.' @ '.$track.' | '.$tagline;
     }
 
     private function label(Week $week): ?string
