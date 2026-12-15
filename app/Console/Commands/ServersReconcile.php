@@ -6,7 +6,7 @@ namespace App\Console\Commands;
 
 use App\Actions\Servers\ReconcileServer;
 use App\Enums\ReconcileResult;
-use App\Models\Server;
+use App\Jobs\ReconcileServers;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -15,23 +15,17 @@ use Illuminate\Console\Command;
 #[Description('Apply the planned block configuration to every active server when it differs from the last applied one')]
 class ServersReconcile extends Command
 {
-    public function handle(ReconcileServer $reconcile): int
+    public function handle(ReconcileServers $job, ReconcileServer $reconcile): int
     {
         $slug = $this->argument('server');
 
-        $servers = Server::query()
-            ->where('is_active', true)
-            ->withWeeklyPlan()
-            ->when(is_string($slug) && $slug !== '', fn ($query) => $query->where('slug', $slug))
-            ->get();
+        $results = $job->handle($reconcile, is_string($slug) ? $slug : null);
 
-        foreach ($servers as $server) {
-            $result = $reconcile->handle($server);
-
-            $this->line("{$server->slug}: {$result->value}");
+        foreach ($results as $serverSlug => $result) {
+            $this->line("{$serverSlug}: {$result->value}");
 
             if ($result === ReconcileResult::Failed) {
-                $this->warn("{$server->slug}: the configuration apply failed, it will be retried.");
+                $this->warn("{$serverSlug}: the configuration apply failed, it will be retried.");
             }
         }
 

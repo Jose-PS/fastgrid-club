@@ -35,6 +35,9 @@ RUN printf '%s\n' \
         'opcache.interned_strings_buffer=16' \
         'opcache.max_accelerated_files=20000' \
         'opcache.validate_timestamps=0' \
+        'opcache.enable_cli=1' \
+        'opcache.file_cache=/tmp' \
+        'opcache.file_cache_consistency_checks=0' \
         > "$PHP_INI_DIR/conf.d/99-fastgrid.ini"
 
 FROM base AS vendor

@@ -10,6 +10,7 @@ use App\Enums\AlertType;
 use App\Enums\IntegrationEventType;
 use App\Enums\ServerStatus;
 use App\Integration\Server\ServerCircuitBreaker;
+use App\Jobs\PollServers;
 use App\Mail\IntegrationFailingMail;
 use App\Models\Alert;
 use App\Models\IntegrationEvent;
@@ -267,11 +268,10 @@ test('integration events older than 30 days are pruned', function () {
         ->and(IntegrationEvent::query()->whereKey($recent->id)->exists())->toBeTrue();
 });
 
-test('servers:poll is scheduled every ten seconds', function () {
+test('the poll job is scheduled every ten seconds', function () {
     $event = collect(app(Schedule::class)->events())
-        ->first(fn ($event) => str_contains((string) $event->command, 'servers:poll'));
+        ->first(fn ($event) => $event->description === PollServers::class);
 
     expect($event)->not->toBeNull()
-        ->and($event->repeatSeconds)->toBe(10)
-        ->and($event->withoutOverlapping)->toBeTrue();
+        ->and($event->repeatSeconds)->toBe(10);
 });

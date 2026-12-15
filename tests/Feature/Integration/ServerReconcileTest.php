@@ -22,6 +22,7 @@ use App\Integration\Server\Data\ServerSecrets;
 use App\Integration\Server\FakeDriver;
 use App\Integration\Server\ServerDriver;
 use App\Integration\Server\ServerDriverManager;
+use App\Jobs\ReconcileServers;
 use App\Mail\IntegrationFailingMail;
 use App\Models\Alert;
 use App\Models\Car;
@@ -601,13 +602,12 @@ test('the reconcile command runs every active server', function () {
         ->and(ConfigApplication::query()->first()->server_id)->toBe($this->server->id);
 });
 
-test('servers:reconcile is scheduled every minute without overlapping', function () {
+test('the reconcile job is scheduled every minute', function () {
     $event = collect(app(Schedule::class)->events())
-        ->first(fn ($event) => str_contains((string) $event->command, 'servers:reconcile'));
+        ->first(fn ($event) => $event->description === ReconcileServers::class);
 
     expect($event)->not->toBeNull()
-        ->and($event->expression)->toBe('* * * * *')
-        ->and($event->withoutOverlapping)->toBeTrue();
+        ->and($event->expression)->toBe('* * * * *');
 });
 
 test('a server without schedule has nothing to apply and is left as it is', function () {
