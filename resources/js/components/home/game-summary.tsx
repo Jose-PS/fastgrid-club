@@ -65,7 +65,7 @@ export function GameSummary({ summary }: { summary: GameSummaryData }) {
     return (
         <article
             aria-labelledby={`${game}-title`}
-            className="grid min-w-0 grid-cols-1 content-start gap-5 rounded-lg border border-border bg-surface p-4.5 md:p-6"
+            className="grid min-w-0 grid-cols-1 content-start gap-5 rounded-lg border border-border bg-surface p-4.5 md:p-6 lg:row-span-5 lg:grid-rows-subgrid"
         >
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <h2
