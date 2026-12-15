@@ -94,6 +94,11 @@ return [
         'stale_after_seconds' => 45,
     ],
 
+    'chat_bot' => [
+        'steam_id' => env('CHAT_BOT_STEAM_ID'),
+        'name' => env('CHAT_BOT_NAME') ?: 'Admin',
+    ],
+
     'vote_intent' => [
         'ttl_minutes' => 10,
     ],

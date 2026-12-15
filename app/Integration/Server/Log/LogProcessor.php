@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Integration\Server\Log;
 
 use App\Integration\Server\Log\Data\AttributedLap;
+use App\Integration\Server\Log\Data\DriverJoined;
 use App\Integration\Server\Log\Data\LoggedSession;
 use App\Integration\Server\Log\Data\LogMetrics;
 use App\Integration\Server\Log\Data\LogProcessingResult;
@@ -35,6 +36,9 @@ final class LogProcessor
 
     /** @var array<string, array{name: ?string, first: CarbonImmutable, last: CarbonImmutable}> */
     private array $drivers = [];
+
+    /** @var list<DriverJoined> */
+    private array $joins = [];
 
     private int $lines = 0;
 
@@ -88,6 +92,7 @@ final class LogProcessor
             array_values($this->sessions),
             $this->seenDrivers(),
             new LogMetrics($this->lines, count($this->laps), $this->lapsDiscarded, $this->lapsRejected, $this->restarts, $this->playersCount),
+            $this->joins,
         );
     }
 
@@ -96,6 +101,7 @@ final class LogProcessor
         $this->laps = [];
         $this->sessions = [];
         $this->drivers = [];
+        $this->joins = [];
         $this->lines = 0;
         $this->lapsDiscarded = 0;
         $this->lapsRejected = 0;
@@ -155,14 +161,23 @@ final class LogProcessor
             'runtime_name' => $event->runtimeName,
         ];
 
+        if (($this->state->connections[$event->carId] ?? null) !== $event->steamId) {
+            $this->state->connections[$event->carId] = $event->steamId;
+            $this->joins[] = new DriverJoined($event->steamId, $event->runtimeName, $event->at);
+        }
+
         $this->see($event->steamId, $sameDriver ? $previous['name'] : null, $event->at);
     }
 
     private function onCarDestroyed(CarDestroyed $event): void
     {
         if (! $event->byConnection) {
+            $this->state->connections[$event->carId] = $event->steamId;
+
             return;
         }
+
+        unset($this->state->connections[$event->carId]);
 
         $entry = $this->state->cars[$event->carId] ?? null;
 
@@ -279,6 +294,7 @@ final class LogProcessor
 
         $this->closeSession($event->at ?? $this->state->lastAt);
         $this->state->cars = [];
+        $this->state->connections = [];
         $this->state->lapNumbers = [];
         $this->state->teleports = [];
         $this->state->phase = null;

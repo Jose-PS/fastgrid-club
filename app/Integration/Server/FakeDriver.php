@@ -30,6 +30,9 @@ class FakeDriver implements ServerDriver
 
     private ?ServerSecrets $secrets = null;
 
+    /** @var list<string> */
+    public array $chatMessages = [];
+
     public function status(): ServerStatusReport
     {
         return new ServerStatusReport(true, 'running', null);
@@ -205,5 +208,12 @@ class FakeDriver implements ServerDriver
     public function start(): OperationResult
     {
         return new OperationResult(true, 'started');
+    }
+
+    public function sendChat(string $message): OperationResult
+    {
+        $this->chatMessages[] = $message;
+
+        return new OperationResult(true, 'sent');
     }
 }

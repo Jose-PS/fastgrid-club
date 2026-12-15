@@ -34,4 +34,6 @@ interface ServerDriver
     public function apply(ConfigPlan $plan, ?ServerSecrets $secrets = null): OperationResult;
 
     public function start(): OperationResult;
+
+    public function sendChat(string $message): OperationResult;
 }

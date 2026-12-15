@@ -83,6 +83,11 @@ class AccDriver extends GameAgentDriver implements AccServerDriver, ServerDriver
         throw $this->unsupported('apply', 'applyAcc');
     }
 
+    public function sendChat(string $message): OperationResult
+    {
+        return new OperationResult(false, "{$this->label()} chat: not supported");
+    }
+
     private function unsupported(string $operation, string $instead): ServerDriverException
     {
         return $this->failure($operation, "the EVO configuration does not apply to ACC, use {$instead}()");

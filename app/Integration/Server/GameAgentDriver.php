@@ -136,6 +136,20 @@ abstract class GameAgentDriver
         return $this->operationResult('start', 'started', $response);
     }
 
+    /** Chat is best effort: it bypasses send() so its failures never reach the circuit breaker. */
+    public function sendChat(string $message): OperationResult
+    {
+        try {
+            $response = $this->pending(false, self::READ_TIMEOUT)->post('/api/chat', ['message' => $message]);
+        } catch (ConnectionException $exception) {
+            return new OperationResult(false, "{$this->label()} chat: ".($this->isTimeout($exception) ? 'timeout' : 'connection failed'));
+        }
+
+        return $response->json('sent') === true
+            ? new OperationResult(true, 'sent')
+            : new OperationResult(false, "{$this->label()} chat: HTTP {$response->status()}");
+    }
+
     protected function operationResult(string $operation, string $okMessage, Response $response): OperationResult
     {
         if ($response->json('ok') === true) {

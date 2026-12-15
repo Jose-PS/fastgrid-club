@@ -154,3 +154,11 @@ test('the evo configuration methods are refused by the acc driver', function () 
 
     Http::assertNothingSent();
 });
+
+test('the acc driver refuses chat messages without calling the agent', function () {
+    accFake();
+
+    expect(accDriver()->sendChat('Hi')->ok)->toBeFalse();
+
+    Http::assertNothingSent();
+});

@@ -15,6 +15,7 @@ final class LogProcessorState
      * @param  array<string, int>  $lapNumbers
      * @param  array{type: string, started_at: string, hash: string}|null  $session
      * @param  array<string, string>  $teleports
+     * @param  array<string, string>  $connections  SteamID by carId of every connection already counted as a join
      */
     public function __construct(
         public array $cars = [],
@@ -24,6 +25,7 @@ final class LogProcessorState
         public ?CarbonImmutable $lastAt = null,
         public bool $restartPending = false,
         public array $teleports = [],
+        public array $connections = [],
     ) {}
 
     /**
@@ -35,6 +37,14 @@ final class LogProcessorState
             ? CarbonImmutable::createFromFormat(self::FORMAT, $data['last_at'], 'UTC')
             : null;
 
+        $cars = (array) ($data['cars'] ?? []);
+
+        // States saved before joins were tracked have no connections: their cars are already on the server.
+        $connections = $data['connections'] ?? array_map(
+            static fn (array $car): string => $car['steam_id'],
+            array_filter($cars, static fn (array $car): bool => $car['runtime_name'] !== null),
+        );
+
         $session = $data['session'] ?? null;
         $validSession = is_array($session)
             && is_string($session['type'] ?? null)
@@ -42,13 +52,14 @@ final class LogProcessorState
             && is_string($session['hash'] ?? null);
 
         return new self(
-            cars: (array) ($data['cars'] ?? []),
+            cars: $cars,
             lapNumbers: array_map('intval', (array) ($data['lap_numbers'] ?? [])),
             session: $validSession ? ['type' => $session['type'], 'started_at' => $session['started_at'], 'hash' => $session['hash']] : null,
             phase: isset($data['phase']) ? (string) $data['phase'] : null,
             lastAt: $lastAt ?: null,
             restartPending: (bool) ($data['restart_pending'] ?? false),
             teleports: array_filter((array) ($data['teleports'] ?? []), 'is_string'),
+            connections: array_filter((array) $connections, 'is_string'),
         );
     }
 
@@ -65,6 +76,7 @@ final class LogProcessorState
             'last_at' => $this->lastAt?->setTimezone('UTC')->format(self::FORMAT),
             'restart_pending' => $this->restartPending,
             'teleports' => $this->teleports,
+            'connections' => $this->connections,
         ];
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Integration\Server\Log\Data\AttributedLap;
+use App\Integration\Server\Log\Data\DriverJoined;
 use App\Integration\Server\Log\Data\LogProcessingResult;
 use App\Integration\Server\Log\LogProcessor;
 use App\Integration\Server\Log\SessionType;
@@ -259,4 +260,45 @@ it('reads the lap number from the last split of the car', function () {
     $result = (new LogProcessor)->process($lines);
 
     expect(collect($result->laps)->pluck('lapNumber')->all())->toBe([3, null]);
+});
+
+it('reports a join only when a driver really connects', function (string $fixture, array $expected) {
+    $joins = array_map(
+        static fn (DriverJoined $join): array => [substr($join->steamId, -1), $join->carRuntimeName, $join->joinedAt->format('H:i:s')],
+        processFixture($fixture)->joins,
+    );
+
+    expect($joins)->toBe($expected);
+})->with([
+    'practice' => ['practice-session.log', [['1', 'ks_bmw_m3_e46_csl', '17:30:57'], ['2', 'ks_bmw_m3_e46_csl', '17:40:11']]],
+    'session change' => ['race-weekend.log', [['1', 'ks_alfa_romeo_giulia_gtam', '16:57:13'], ['3', 'ks_alfa_romeo_giulia_gtam', '17:08:10']]],
+    'reconnection' => ['reconnect.log', [['5', 'ks_alfa_romeo_giulia_gtam', '18:23:42'], ['3', 'ks_chevrolet_camaro_zl1', '18:36:30']]],
+]);
+
+it('does not repeat joins when the log is split at any line', function (string $fixture) {
+    $lines = fixtureLines($fixture);
+    $whole = (new LogProcessor)->process($lines)->joins;
+
+    foreach (range(10, count($lines) - 1, 10) as $cut) {
+        $first = new LogProcessor;
+        $before = $first->process(array_slice($lines, 0, $cut))->joins;
+
+        $second = new LogProcessor;
+        $second->importState(json_decode(json_encode($first->exportState(), JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR));
+
+        expect([...$before, ...$second->process(array_slice($lines, $cut))->joins])->toEqual($whole);
+    }
+})->with(['race-weekend.log', 'reconnect.log']);
+
+it('does not count drivers already on the server in a state saved before joins existed', function () {
+    $lines = fixtureLines('race-weekend.log');
+    $first = new LogProcessor;
+    $first->process(array_slice($lines, 0, 1000));
+    $state = $first->exportState();
+    unset($state['connections']);
+
+    $second = new LogProcessor;
+    $second->importState($state);
+
+    expect($second->process(['[2026-11-02 17:12:35.440] [gameplay] [info] 76561198000000003 connected (true) on car ks_alfa_romeo_giulia_gtam, with new carId 4e21b8d38d7f3000-32c9d9c8bf6327be'])->joins)->toBe([]);
 });

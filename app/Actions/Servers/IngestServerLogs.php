@@ -15,6 +15,7 @@ use App\Enums\Game;
 use App\Enums\IntegrationEventType;
 use App\Enums\TrackMode;
 use App\Integration\Server\Data\LogEvent;
+use App\Integration\Server\Log\Data\DriverJoined;
 use App\Integration\Server\Log\Data\LogMetrics;
 use App\Integration\Server\Log\Data\LogProcessingResult;
 use App\Integration\Server\Log\LogProcessor;
@@ -22,12 +23,14 @@ use App\Integration\Server\Log\SessionType;
 use App\Integration\Server\ServerCircuitBreaker;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
+use App\Jobs\SendWelcomeMessage;
 use App\Models\Car;
 use App\Models\Lap;
 use App\Models\LogCursor;
 use App\Models\Server;
 use App\Models\ServerSession;
 use App\Models\Week;
+use App\Support\ChatBot;
 use App\Support\WeekCalendar;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
@@ -65,6 +68,8 @@ class IngestServerLogs
         private readonly CloseAlert $closeAlert,
         private readonly RecordDrivers $recordDrivers,
         private readonly IngestAccResults $accResults,
+        private readonly ChatBot $chatBot,
+        private readonly WelcomeDriver $welcome,
     ) {}
 
     public static function lastAttemptKey(Server $server): string
@@ -196,8 +201,8 @@ class IngestServerLogs
 
             $lines = array_map(static fn (LogEvent $event): string => $event->line, $page->events);
 
-            $metrics = DB::transaction(function () use ($server, $cursor, $lines, $state, $newLastId, $now, $gap, &$newState): LogMetrics {
-                ['metrics' => $metrics, 'state' => $newState] = $this->ingestPage($server, $lines, $state);
+            $metrics = DB::transaction(function () use ($server, $cursor, $lines, $state, $newLastId, $now, $gap, &$newState, &$joins): LogMetrics {
+                ['metrics' => $metrics, 'state' => $newState, 'joins' => $joins] = $this->ingestPage($server, $lines, $state);
 
                 LogCursor::query()->updateOrCreate(['server_id' => $server->id], [
                     'window_hashes' => [],
@@ -209,6 +214,8 @@ class IngestServerLogs
 
                 return $metrics;
             });
+
+            $this->welcomeDrivers($server, $joins, $now);
 
             $state = $newState;
             $afterId = $newLastId;
@@ -261,20 +268,20 @@ class IngestServerLogs
     /**
      * @param  list<string>  $lines
      * @param  array<string, mixed>  $state
-     * @return array{metrics: LogMetrics, state: array<string, mixed>}
+     * @return array{metrics: LogMetrics, state: array<string, mixed>, joins: list<DriverJoined>}
      */
     private function ingestPage(Server $server, array $lines, array $state): array
     {
         return match ($server->game) {
             Game::Evo => $this->ingestEvoPage($server, $lines, $state),
-            Game::Acc => ['metrics' => $this->accResults->handle($server, $lines), 'state' => []],
+            Game::Acc => ['metrics' => $this->accResults->handle($server, $lines), 'state' => [], 'joins' => []],
         };
     }
 
     /**
      * @param  list<string>  $lines
      * @param  array<string, mixed>  $state
-     * @return array{metrics: LogMetrics, state: array<string, mixed>}
+     * @return array{metrics: LogMetrics, state: array<string, mixed>, joins: list<DriverJoined>}
      */
     private function ingestEvoPage(Server $server, array $lines, array $state): array
     {
@@ -284,11 +291,29 @@ class IngestServerLogs
             $processor->importState($state);
         }
 
-        $result = $processor->process($lines);
+        $result = $processor->process($lines)->withoutDriver($this->chatBot->steamId());
 
         $this->persist($server, $result);
 
-        return ['metrics' => $result->metrics, 'state' => $processor->exportState()];
+        return ['metrics' => $result->metrics, 'state' => $processor->exportState(), 'joins' => $result->joins];
+    }
+
+    /**
+     * @param  list<DriverJoined>  $joins
+     */
+    private function welcomeDrivers(Server $server, array $joins, CarbonImmutable $now): void
+    {
+        foreach ($joins as $join) {
+            if (! $this->welcome->accepts($server, $join->steamId, $join->joinedAt, $now)) {
+                continue;
+            }
+
+            try {
+                SendWelcomeMessage::dispatch($server->id, $join->steamId, $join->carRuntimeName, $join->joinedAt);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
     }
 
     private function persist(Server $server, LogProcessingResult $result): void

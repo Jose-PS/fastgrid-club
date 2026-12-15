@@ -476,3 +476,33 @@ test('apply writes the laps duration type and laps without touching the race len
         ->and($config->raceDurationType)->toBe(RaceDurationType::Laps)
         ->and($config->raceLaps)->toBe(12);
 });
+
+test('chat messages report the agent answer without touching the circuit breaker', function (int $status, array $body, bool $ok, string $message) {
+    zinoFake(['POST /api/chat' => Http::response($body, $status)]);
+    $server = zinoServer();
+
+    foreach (range(1, ServerCircuitBreaker::THRESHOLD) as $attempt) {
+        $result = zinoDriver($server)->sendChat('Welcome Ana!');
+    }
+
+    expect($result->ok)->toBe($ok)
+        ->and($result->message)->toBe($message)
+        ->and(app(ServerCircuitBreaker::class)->isUnreachable($server))->toBeFalse();
+
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'POST'
+        && $request->url() === ZINO_URL.'/api/chat'
+        && $request->hasHeader('Authorization', 'Bearer '.ZINO_TOKEN)
+        && $request->data() === ['message' => 'Welcome Ana!']);
+})->with([
+    'sent' => [200, ['sent' => true], true, 'sent'],
+    'bot offline' => [503, ['error' => 'bot not connected'], false, 'zino_panel chat: HTTP 503'],
+    'not supported' => [501, ['error' => 'chat not supported'], false, 'zino_panel chat: HTTP 501'],
+]);
+
+test('a chat connection failure is returned instead of thrown', function () {
+    zinoFake(['POST /api/chat' => fn () => throw new ConnectionException('refused')]);
+    $server = zinoServer();
+
+    expect(zinoDriver($server)->sendChat('Hi')->message)->toBe('zino_panel chat: connection failed')
+        ->and(app(ServerCircuitBreaker::class)->consecutiveFailures($server))->toBe(0);
+});

@@ -12,6 +12,7 @@ use App\Integration\Server\ServerCircuitBreaker;
 use App\Integration\Server\ServerDriverException;
 use App\Integration\Server\ServerDriverManager;
 use App\Models\Server;
+use App\Support\ChatBot;
 use App\Support\ServerSnapshot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -29,6 +30,7 @@ class PollServer
         private readonly ServerSnapshot $snapshots,
         private readonly RecordIntegrationFailure $recordFailure,
         private readonly RecordIntegrationSuccess $recordSuccess,
+        private readonly ChatBot $chatBot,
     ) {}
 
     public static function lastAttemptKey(Server $server): string
@@ -61,7 +63,7 @@ class PollServer
         try {
             $driver = $this->drivers->for($server);
             $status = $driver->status();
-            $live = $driver->live();
+            $live = $this->chatBot->withoutBot($server, $driver->live());
         } catch (ServerDriverException $exception) {
             $this->fail($server, $now, $exception->getMessage());
 
